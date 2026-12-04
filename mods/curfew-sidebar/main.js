@@ -40,7 +40,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { spaces, panes, run, openOverlay, closeOverlay, exec, hc, layout, theme, watchFolder, pickFolder, props, knownAgents, appHome, home, readTextFile, shared, setShared, notify, nextCommand, window as appWindow } from "herdr";
+import { spaces, panes, machines, run, openOverlay, closeOverlay, exec, hc, layout, theme, watchFolder, pickFolder, props, knownAgents, appHome, home, readTextFile, shared, setShared, notify, nextCommand, window as appWindow } from "herdr";
 import * as fs from "fs/promises";
 import { Failure, prepareWorkspace, randomName, worktreeRoot } from "./workspace.mjs";
 import { isClaude, nextTitles, paneTitle, cleanKept, runningName } from "./titles.mjs";
@@ -652,7 +652,15 @@ export default class QueSidebar extends View {
     openOverlay({ mod: "curfew-new-session", kind: "popup", width: 250, height: 360 });
   }
 
+  // The PROJECTS +: a folder opened as a space, which shows under its repo once git has answered.
+  // The system's folder dialog browses this computer only, so while another machine is connected
+  // curfew's folder dialog (mods/curfew-folder) asks instead: it browses the folders of the machine
+  // chosen in it and opens the space itself.
   addProject(cx) {
+    if (machines().some((m) => m.name && m.layout === "ready")) {
+      openOverlay({ mod: "curfew-folder", kind: "dialog", width: 520, height: 500 });
+      return;
+    }
     cx.spawn(async () => {
       const folder = await pickFolder({ prompt: "Add project" });
       if (folder) run("space.new", { folder });
@@ -696,10 +704,12 @@ export default class QueSidebar extends View {
   }
 
   // A project's head: it folds; under the pointer its + and ⋯ (the ⋯ not while it is being
-  // removed); a right-click opens the ⋯'s menu.
+  // removed); a right-click opens the ⋯'s menu. A project on another machine names it here, once
+  // for all its rows: its key holds the machine, so every space under it is on that one.
   head(p, t) {
     const id = `head-${p.repo}`, hot = this.hover === id, open = !this.folded.has(p.repo), removing = this.removing.has(p.repo);
     const done = p.rows.filter((r) => r.s.status === "done" && !r.s.active).length;
+    const machine = JSON.parse(p.repo)[0];
     return h_flex().id(id).h(26).mt(2).px(8).gap(6).flex_none().items_center().rounded(4)
       .when(hot, (el) => el.bg(t.hover))
       .tooltip(JSON.parse(p.repo)[1].replace(/\/\.git$/, ""))
@@ -712,6 +722,7 @@ export default class QueSidebar extends View {
         .child(icon(hot ? (open ? "chevron-down" : "chevron-right") : "folder")))
       .child(div().flex_1().min_w(0).truncate().text_size(12).font_medium()
         .text_color(hot ? between(t.foreground, t.muted, 0.45) : t.muted).child(p.name))
+      .when(Boolean(machine), (el) => el.child(this.mono(machine, t.dim)))
       .when(!open && !hot, (el) => el.child(h_flex().flex_none().font_family(labelFont()).text_size(11).text_color(t.dim)
         .when(done > 0, (c) => c.child(div().text_color(t.done).child(`${done} done`)).child(div().child(" · ")))
         .child(String(p.rows.length))))
@@ -777,6 +788,8 @@ export default class QueSidebar extends View {
     const tip = branch ? `branch ${branch}` : folder.startsWith(`${home()}/`) || folder === home() ? `~${folder.slice(home().length)}` : folder;
     const ab = [g?.ahead ? `↑${g.ahead}` : "", g?.behind ? `↓${g.behind}` : ""].filter(Boolean).join(" ");
     const mark = look.mark ? workingMark(t.accent) : session && !look.loud ? this.mono("›_", t.dim) : div().size(5).rounded_full().bg(look.dot);
+    // A session on another machine names it; a workspace leaves that to its project's head.
+    const machine = session ? s.machine : null;
     return h_flex().id(id).h(26).px(8).gap(6).flex_none().items_center().rounded(4)
       .when(s.active, (el) => el.bg(t.selected))
       .when(!s.active && hot, (el) => el.bg(t.hover))
@@ -786,6 +799,7 @@ export default class QueSidebar extends View {
       .on_mouse_down("right", () => this.menu(s, g))
       .child(h_flex().size(16).flex_none().items_center().justify_center().child(mark))
       .child(div().flex_1().min_w(0).truncate().text_color(s.active ? t.foreground : look.name).child(name))
+      .when(Boolean(machine), (el) => el.child(this.mono(machine, t.dim)))
       .when(!hot && Boolean(ab), (el) => el.child(this.mono(ab, t.dim)))
       .when(!hot && !look.mark && bg.length > 0, (el) => el.child(this.mono("›_", t.dim)))
       .when(hot, (el) => el.child(this.mono(look.word, look.tone ?? t.dim))

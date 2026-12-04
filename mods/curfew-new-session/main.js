@@ -1,7 +1,10 @@
 // The + menus of curfew's sidebar: herdr's + menu (Terminal, then "Start an agent" with the
 // installed agents, keys 1 to 9), adapted from herdr's shipped new-menu mod.
 // - No props, the Terminals +: each choice starts a new session, a space in the home folder
-//   outside any project.
+//   outside any project. While another machine is connected, an "On" row at the top picks where:
+//   this computer or a connected machine (the shown space's machine at first; Tab and Shift+Tab
+//   step through them), and the agents listed are the ones installed there. A session on another
+//   machine starts in that machine's home. With no other machine the row is not there.
 // - props { kind: "worktree", repo, key, space, project }, a project's +: a dim header naming the
 //   project, the same choices, then "Named worktree…" (herdr's worktree dialog, for a branch of your
 //   own, running Claude Code) and "Open worktree…". Terminal or an agent makes a new workspace at
@@ -10,11 +13,13 @@
 //   unfinished tasks; curfew-sidebar runs the steps (its workspace.mjs) and shows the preparing
 //   row. The commands `curfew-new-session.terminal`, `.agent-1` … `.agent-9`, `.named` and
 //   `.open` pick as a click does (for keys and scripts).
-// Agents start the way the + menu starts them (programs.json's run), except Claude Code: through
-// curfew's launcher when it is here (mods/curfew-claude/claude, started with sh so it needs no +x).
+// Agents start the way the + menu starts them (programs.json's run), except Claude Code on this
+// computer: through curfew's launcher when it is here (mods/curfew-claude/claude, started with sh
+// so it needs no +x). The launcher's path means nothing on another machine, so there Claude Code
+// starts as the + menu starts it.
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { theme, knownAgents, run, closeOverlay, openOverlay, props, home, appHome, shared, setShared, spaces, nextCommand } from "herdr";
+import { theme, knownAgents, run, closeOverlay, openOverlay, props, home, appHome, shared, setShared, spaces, machines, window, nextCommand } from "herdr";
 import * as fs from "fs/promises";
 
 // new-menu's cache of the agents each machine reported, so the list shows at once.
@@ -25,32 +30,36 @@ const NEW_WORKSPACE = "curfew-new-workspace";
 // herdr's + menu draws its worktree rows with this icon, from the person's install.
 const BRANCH = "mods/workspace-chrome/branch.svg";
 
-// A session on this computer, in the home folder: a shell, or the agent's argv.
-function newSession(agent) {
-  run("space.new", agent
-    ? { folder: home(), machine: "", tab: agent.name, argv: agent.run }
-    : { folder: home(), machine: "" });
+// Where a session can start: this computer (null) first, then each connected machine by name.
+// Only a machine whose layout is ready can take a new space.
+function places() {
+  return [null, ...machines().filter((m) => m.name && m.layout === "ready").map((m) => m.name).sort()];
+}
+
+// A session: a shell, or the agent's argv. On this computer it starts in the home folder; on
+// another machine it gets no folder, since herdr then starts a remote space in that machine's home.
+function newSession(agent, machine) {
+  const where = machine ? { machine } : { folder: home(), machine: "" };
+  run("space.new", agent ? { ...where, tab: agent.name, argv: agent.run } : where);
 }
 
 export default class NewSession extends View {
   init(_props, cx) {
-    this.agents = shared(KNOWN)?.[""] ?? [];
+    this.worktree = props()?.kind === "worktree" ? props() : null;
+    // Where the session starts (null: this computer). The shown space's machine when it can take
+    // one, as herdr's + menu follows it; a project's + always means this computer.
+    const shown = spaces().find((s) => s.active)?.machine ?? null;
+    this.machine = !this.worktree && places().includes(shown) ? shown : null;
+    this.agents = shared(KNOWN)?.[this.machine ?? ""] ?? [];
     this.handle = cx.focus_handle();
     this.handle.focus();
     this.launcher = false; // whether the launcher is here; until known, Claude starts as the + menu's
-    this.worktree = props()?.kind === "worktree" ? props() : null;
     this.opened = Date.now();
     this.picked = false; // one choice per menu
     cx.spawn(async () => {
       this.launcher = await fs.exists(LAUNCHER()).catch(() => false);
     });
-    cx.spawn(async (cx) => {
-      try {
-        this.agents = await knownAgents({ on: null });
-        setShared(KNOWN, { ...shared(KNOWN), "": this.agents });
-      } catch { this.failed = true; }
-      cx.notify();
-    });
+    this.load(cx);
     if (this.worktree) {
       cx.spawn(async (cx) => {
         for (;;) {
@@ -62,6 +71,31 @@ export default class NewSession extends View {
     }
   }
 
+  // Asks the selected machine which agents it has, and keeps the answer in new-menu's cache under
+  // that machine's name ("" for this computer). A reply that comes back after the person picked
+  // another machine still fills the cache but leaves the list alone.
+  load(cx) {
+    const machine = this.machine;
+    cx.spawn(async (cx) => {
+      try {
+        const agents = await knownAgents({ on: machine });
+        if (this.machine === machine) this.agents = agents;
+        setShared(KNOWN, { ...shared(KNOWN), [machine ?? ""]: agents });
+      } catch { if (this.machine === machine) this.failed = true; }
+      cx.notify();
+    });
+  }
+
+  // Another machine in the "On" row: its cached agents show at once while it is asked again. A
+  // failure belonged to the machine before, so it is forgotten. The caller redraws.
+  select(machine, cx) {
+    if (machine === this.machine) return;
+    this.machine = machine;
+    this.agents = shared(KNOWN)?.[machine ?? ""] ?? [];
+    this.failed = false;
+    this.load(cx);
+  }
+
   installed() {
     return this.agents.filter((a) => a.installed);
   }
@@ -69,10 +103,11 @@ export default class NewSession extends View {
   pick(agent) {
     if (this.picked) return; // a second click or key is not a second session or workspace
     this.picked = true;
-    const chosen = agent?.key === "claude" && this.launcher ? { ...agent, run: ["sh", LAUNCHER()] } : agent;
+    // The launcher is a path on this computer, so another machine runs the agent's own argv.
+    const chosen = agent?.key === "claude" && this.launcher && this.machine === null ? { ...agent, run: ["sh", LAUNCHER()] } : agent;
     if (this.worktree) this.handOff(chosen);
     closeOverlay(props().overlay);
-    if (!this.worktree) newSession(chosen);
+    if (!this.worktree) newSession(chosen, this.machine);
   }
 
   // A new workspace for Terminal or an agent: made by the sidebar, which outlives this menu.
@@ -129,22 +164,54 @@ export default class NewSession extends View {
       .child(icon).child(div().flex_1().child(name)).child(div().text_size(11).text_color(t.dim).child(hint));
   }
 
-  render() {
+  // The "On" row: a dim label, then a chip for each place a session can start, the selected one
+  // filled. Another curfew mod draws the same switch, so the two keep these sizes in step.
+  switcher(targets) {
+    const t = theme();
+    const here = window()?.platform === "macos" ? "This Mac" : "This computer";
+    return h_flex().h(28).px(9).gap(6).flex_none().items_center()
+      .child(div().text_size(11).text_color(t.dim).child("On"))
+      .children(targets.map((m) => {
+        const selected = m === this.machine;
+        return h_flex().id(m === null ? "on-local" : `on-machine-${m}`).h(20).px(7).rounded(5).flex_none().items_center()
+          .text_size(11.5).text_color(selected ? t.foreground : t.dim)
+          .when(selected, (el) => el.bg(t.selected)).when(!selected, (el) => el.hover((s) => s.bg(t.hover)))
+          .on_click((_e, cx) => { this.select(m, cx); cx.notify(); })
+          .child(m ?? here);
+      }));
+  }
+
+  render(cx) {
     const t = theme();
     const w = this.worktree;
+    // A project's + always starts on this computer, so it never shows the switch.
+    const targets = w ? [null] : places();
+    // The selected machine went away while the menu was open: back to this computer, so the menu
+    // never starts a session somewhere it no longer shows.
+    if (!targets.includes(this.machine)) this.select(null, cx);
+    const switching = targets.length > 1;
     const installed = this.installed();
     const choices = [...installed, ...this.agents.filter((a) => !a.installed).slice(0, 2)];
     // Sized to its rows: 10 of padding, Terminal 31, "Start an agent" 25 and 31 an agent; a
-    // project's menu adds its 24px header, the divider (11) and its two worktree rows.
+    // project's menu adds its 24px header, the divider (11) and its two worktree rows, and the
+    // "On" row adds 28.
     const rows = Math.max(1, choices.length) * 31;
-    const height = w ? Math.min(520, 163 + rows) : Math.min(360, 66 + rows);
+    const height = w ? Math.min(520, 163 + rows) : Math.min(360, 66 + rows + (switching ? 28 : 0));
     return v_flex().min_h(0).w_full().h(height).bg(t.popover).p(5).text_size(12.8)
       .id("curfew-new-session").track_focus(this.handle)
-      .on_key_down((e) => {
+      .on_key_down((e, cx) => {
         if (e.modifiers.control || e.modifiers.platform || e.modifiers.alt) return;
+        if (switching && e.key === "tab") {
+          // Tab and Shift+Tab step through the places, wrapping at either end.
+          const i = targets.indexOf(this.machine) + (e.modifiers.shift ? -1 : 1);
+          this.select(targets[(i + targets.length) % targets.length], cx);
+          cx.notify();
+          return;
+        }
         const agent = /^[1-9]$/.test(e.key) ? installed[Number(e.key) - 1] : null;
         if (agent) this.pick(agent);
       })
+      .when(switching, (el) => el.child(this.switcher(targets)))
       .when(Boolean(w), (el) => el.child(h_flex().h(24).px(9).flex_none().items_center().text_size(11).text_color(t.dim)
         .child(div().flex_1().min_w(0).truncate().child(`New workspace in ${w.project || "this project"}`))))
       .child(this.row("terminal", svg("icons/shell.svg").size(14), "Terminal", () => this.pick(null)))

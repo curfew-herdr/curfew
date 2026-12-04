@@ -33,10 +33,12 @@ Terminals are Menlo 13 px with `[6, 8]` padding; the mods' text is the system UI
       (remembered), and folded, everything under it goes. Under the pointer it takes `hover`
       (square, no radius) and a 16 px chevron in `muted` (down when open, right when folded)
       comes in before the name, moving it right.
-    - TERMINALS with a 22 px `+`. Under it, the spaces that aren't in any git repo.
+    - TERMINALS with a 22 px `+`. Under it, the spaces that aren't in any git repo. A session
+      on another machine has that machine's name after its own (Menlo 11 px `dim`).
     - PROJECTS with a folder-plus button (Add project). Under it, per git repository: a
       26 px head (2 px above it, 4 px radius) with a 16 px folder icon, the repo's name (12 px
-      medium, `muted`); folded, its row count at the right in Menlo 11 px `dim`, preceded by
+      medium, `muted`), then for a repo on another machine that machine's name (Menlo 11 px
+      `dim`); folded, its row count at the right in Menlo 11 px `dim`, preceded by
       `2 done ·` in `done` when its spaces finished unseen. Under the pointer the head takes
       `hover`, the folder becomes a chevron (down when open, right when folded), the name turns
       `#c9c9c9`, and a `+` and an 18 px `⋯` appear at its right (no `⋯` while the project is
@@ -227,7 +229,13 @@ mixed from `foreground` and `muted` at 45%) and `#ef2929` (`ansi9`, the bad tone
   menu (`curfew-project`, drawn like the project menu): Rename, New worktree and Open worktree (in a git
   repo), Remove worktree (a linked worktree) and Close, herdr's items. A section head or a project head folds or unfolds (remembered); its buttons don't.
   The Terminals `+` opens a popup: Terminal, then "Start an agent" with the installed agents (keys 1 to 9 pick one) and up to
-  two not installed, dimmed; each choice is a new space in the home folder. A project's `+`
+  two not installed, dimmed; each choice is a new space in the home folder. With another
+  machine connected the popup starts with an `On` row (28 px: `On` in 11 px `dim`, then a
+  20 px chip per place, 5 px radius, 11.5 px text, the chosen one on `selected` in
+  `foreground`, the others `dim`): `This Mac` (`This computer` off macOS), then each connected
+  machine by name. It starts on the shown space's machine; Tab and Shift+Tab step through
+  them. The agents listed are the chosen machine's, and a choice there is a new space in that
+  machine's home, Claude Code started plainly (the launcher is a path on this computer). A project's `+`
   opens the same popup, with "Named worktree…" and "Open worktree…" at the bottom (herdr's
   worktree dialog); Terminal or an agent makes a worktree at once: a generated
   `adjective-adjective-noun` name for the branch and the folder
@@ -235,7 +243,15 @@ mixed from `foreground` and `muted` at 45%) and `#ef2929` (`ansi9`, the bad tone
   default branch), with the gitignored files listed in `.worktreeinclude` (or `que.toml`'s
   `worktree_include`) copied in and `que.toml`'s `setup` run in the new terminal before the
   agent. Claude Code starts through the launcher (`mods/curfew-claude/claude`) when it is
-  there. Folder-plus picks a folder and opens it as a space; search opens herdr's space
+  there. Folder-plus picks a folder and opens it as a space: with the system's folder dialog,
+  or, with another machine connected, with the Add project dialog (`curfew-folder`, 520×500),
+  since the system's dialog only browses this computer. The dialog has the same `On` row,
+  the folder shown (home as `~`, starting in the chosen machine's home), a filter, and that
+  folder's folders (hidden ones only for a filter that starts with a dot; a repository marked
+  `git`), `..` first. Enter or a click opens a folder, Backspace on an empty filter goes up,
+  ↑/↓ move, Esc closes; the `Add <folder>` button (⌘Enter, Ctrl+Enter off macOS) opens the
+  folder shown as a space on the chosen machine, and `Browse…`, on this computer, is the
+  system's dialog. Search opens herdr's space
   picker; the gear opens herdr's settings. A right-click on a project's head, or its `⋯`,
   opens a 200×72 popup in the `+` menu's rows (↑/↓ move, Enter picks, Esc closes): "New
   workspace…" (the project's `+`) and "Remove project…".
@@ -362,7 +378,11 @@ mixed from `foreground` and `muted` at 45%) and `#ef2929` (`ansi9`, the bad tone
     (`{id, at, space, key, path, delete}`); `curfew-sidebar.remove-project` opens the dialog for the
     shown space's project and `curfew-sidebar.close-workspace` asks the same for the shown space.
   - `curfew-new-session`: the `+` popup; `knownAgents`, `shared`/`setShared` (`new-menu.agents`,
-    the shipped `new-menu`'s cache), `run("space.new")`, and herdr's `worktree` dialog.
+    the shipped `new-menu`'s cache), `run("space.new")`, and herdr's `worktree` dialog. With
+    another machine connected (`machines()`), its `On` row picks where the session starts.
+  - `curfew-folder`: the Add project dialog the sidebar opens instead of `pickFolder` while
+    another machine is connected; `machines`, `exec` with `on` (the folder listing, in
+    `folder.mjs`), `pickFolder` (Browse…, this computer), `run("space.new", {folder, machine})`.
   - `curfew-project`: props `{kind: "menu", key, project}` (the `⋯` popup), `{kind: "space", space, git,
     workspace}` (a space's `⋯` popup), `{kind: "remove", key, project, path, workspaces, worktrees,
     outside, busy}` (the dialog; `words.mjs` holds its wording) or `{kind: "close", space, name, key,
@@ -479,7 +499,8 @@ mixed from `foreground` and `muted` at 45%) and `#ef2929` (`ansi9`, the bad tone
   after them (`traffic_lights[0] + 64` px, at the current zoom).
 - Two tones have no theme name: `#c9c9c9` is mixed in code, the bad tone is `ansi9`.
 - Pull requests need `gh` signed in and a GitHub `origin`; a space on another machine gets no
-  launcher and no pull request count.
+  launcher and no pull request count. Its pull requests and their diff tabs ask `gh` on that
+  machine, signed in as it is there, never this computer's.
 - A `claude` typed by hand in a terminal isn't wrapped: no usage reading, no pull request
   record.
 - Menlo and `.SystemUIFont` are macOS fonts; elsewhere herdr substitutes.
@@ -491,7 +512,13 @@ mixed from `foreground` and `muted` at 45%) and `#ef2929` (`ansi9`, the bad tone
 - The tests pass: `(cd mods/quiet-hours && node --test)`, `(cd mods/curfew-diff && node --test
   tests/*.test.mjs)`, `node --test mods/curfew-claude/*.test.mjs mods/curfew-usage/*.test.mjs
   mods/curfew-prs/*.test.mjs mods/curfew-sidebar/*.test.mjs mods/curfew-project/*.test.mjs
-  mods/curfew-files/*.test.mjs mods/curfew-file/*.test.mjs` (or all of them: `npm test`).
+  mods/curfew-files/*.test.mjs mods/curfew-file/*.test.mjs mods/curfew-folder/*.test.mjs` (or
+  all of them: `npm test`).
+- With another machine connected (`hc machine add`): the Terminals `+` shows the `On` row and
+  a choice under that machine starts a session there; Add project opens the dialog, lists
+  that machine's folders and opens the one shown as a space on it; a session or a project on
+  that machine carries its name. With no other machine, the `+` popup has no `On` row and
+  Add project is the system's folder dialog.
 - The sidebar shows the TERMINALS and PROJECTS heads, each with its count, and under them
   herdr's agents list, its `Agents` head with the sort button; a space in a git repo sits under
   its repo's head, named after its branch until a Claude Code session in it names itself (then
