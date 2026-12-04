@@ -4,8 +4,9 @@
 //   props { kind: "changes", folder, file, on? }: that file of the worktree against que's base
 //     (base.js: the merge base of origin's default branch and HEAD, to the working tree, untracked
 //     files included), read again when the file or the repository changes.
-//   props { kind: "pr", repo: "owner/name", number, folder?, file }: that file of `gh pr diff`,
-//     with its review threads, fetched once on open and again with the refresh button.
+//   props { kind: "pr", repo: "owner/name", number, folder?, on?, file }: that file of `gh pr diff`,
+//     with its review threads, fetched once on open and again with the refresh button. `on` names
+//     another machine: gh runs there, signed in as it is there.
 //   Without `file`, the first file as the lists order them (code before comment-only files).
 // A 36px toolbar as que's: the path (its folders cut from their start, so the name stays whole),
 // `+a −d` (code apart from comments), for a pull request `#n vs <base>`; at its right Edit (a
@@ -25,7 +26,7 @@
 // starts open, as que shows every line comment.
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, Scrollbar, v_virtual_list, VirtualListScrollHandle } from "gpui-base";
-import { props, exec, watchFolder, theme, shared, setShared } from "herdr";
+import { props, exec, watchFolder, theme, shared, setShared, settings } from "herdr";
 import * as M from "./model.js";
 import { tokenize, extOf } from "./highlight.js";
 import { wordChanges, splitTokens, wrapTokens, Memo } from "./vendor.js";
@@ -56,7 +57,7 @@ export default class CurfewDiff extends View {
     const p = props() ?? {};
     this.kind = p.kind === "pr" ? "pr" : "changes";
     this.folder = typeof p.folder === "string" ? p.folder.replace(/\/$/, "") : null;
-    this.on = typeof p.on === "string" ? p.on : null; // a space on another machine: git runs there
+    this.on = typeof p.on === "string" ? p.on : null; // a space on another machine: git and gh run there
     this.repo = p.repo ?? null;
     this.number = Number(p.number) || null;
     this.wanted = typeof p.file === "string" && p.file ? p.file : null;
@@ -197,8 +198,8 @@ export default class CurfewDiff extends View {
     const [owner, name] = String(this.repo ?? "").split("/");
     if (!owner || !name || !this.number) throw new Error("A pull request needs repo (owner/name) and number.");
     const [diff, answer] = await Promise.all([
-      exec("gh", ["pr", "diff", String(this.number), "-R", this.repo, "--color", "never"], { timeout: 120000 }),
-      exec("gh", ["api", "graphql", "-f", `query=${QUERY}`, "-F", `owner=${owner}`, "-F", `name=${name}`, "-F", `number=${this.number}`], { timeout: 60000 }),
+      exec("gh", ["pr", "diff", String(this.number), "-R", this.repo, "--color", "never"], { on: this.on, timeout: 120000 }),
+      exec("gh", ["api", "graphql", "-f", `query=${QUERY}`, "-F", `owner=${owner}`, "-F", `name=${name}`, "-F", `number=${this.number}`], { on: this.on, timeout: 60000 }),
     ]);
     if (diff.code !== 0) throw new Error(diff.stderr.trim() || "gh pr diff failed");
     let json = null, threads = [];
@@ -231,12 +232,17 @@ export default class CurfewDiff extends View {
   // ---- state changes -----------------------------------------------------------------------
 
   // What the rows depend on that another tab can change (shared choices).
-  buildKey() { return JSON.stringify([this.pref("view"), this.pref("wrap"), this.commentView()]); }
+  buildKey() { return JSON.stringify([this.pref("view"), this.pref("wrap"), this.commentView(), this.zoom()]); }
+
+  // on_size_change reports the list's width in window px, which the person's zoom scales; the rows
+  // are laid out in the px written here (CHAR_W, the gutters), so the width is divided by the zoom.
+  // Without that, a zoom above 1 wraps lines past the right edge.
+  zoom() { return Number(settings()?.zoom) || 1; }
 
   rebuild() {
     this.builtKey = this.buildKey();
     this.built = M.buildRows(this.file ? [this.file] : [], {
-      mode: this.pref("view"), width: Math.max(200, this.width - 10), wrap: this.pref("wrap"), placed: this.placed,
+      mode: this.pref("view"), width: Math.max(200, this.width / this.zoom() - 10), wrap: this.pref("wrap"), placed: this.placed,
       hide: this.hide, only: this.only, closedThreads: this.closedThreads, header: false,
       ignoredWhitespace: this.kind === "changes" && this.loadedWs === "ignore",
       comments: this.commentView(), openRuns: this.openRuns,

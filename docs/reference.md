@@ -21,7 +21,8 @@ and how to remove it.
 | `mods/curfew-diff` | a diff tab in the middle, one file per tab: unified or split, wrap, whitespace, comment lines dimmed, shown or folded, a pull request's review threads inline; `Edit` opens a worktree's file in its file tab |
 | `mods/curfew-file` | a file tab in the middle, one file per tab, with line numbers and syntax colors: edit it and save with ⌘S or Save; closing the tab saves too |
 | `mods/curfew-usage` | Claude Code's 5-hour and weekly usage in the sidebar foot |
-| `mods/curfew-new-session` | the `+` menu (Terminals and each project): a terminal or an agent as a new session, or in a new worktree |
+| `mods/curfew-new-session` | the `+` menu (Terminals and each project): a terminal or an agent as a new session, or in a new worktree; with another machine connected, the Terminals `+` has an `On` row that picks where the session starts |
+| `mods/curfew-folder` | the Add project dialog shown while another machine is connected: pick the machine in its `On` row, browse that machine's folders, and open one as a space there |
 | `mods/curfew-claude` | the Claude Code launcher (below) |
 | `mods/quiet-hours` | quiet hours: the chip in the sidebar foot and the night board |
 
