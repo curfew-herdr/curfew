@@ -283,10 +283,11 @@ export default class PullRequests extends View {
     });
   }
 
-  /** A diff tab's props for one file of a pull request; null without its repository. */
+  /** A diff tab's props for one file of a pull request; null without its repository. `on` names
+   *  the worktree's machine when it is another one, so the tab asks gh there, as this panel does. */
   diffProps(pr, file) {
     const repo = core.prUrl(pr.url);
-    return repo && this.here ? { kind: "pr", repo: core.repoName(repo), number: pr.number, folder: this.here.root, file } : null;
+    return repo && this.here ? { kind: "pr", repo: core.repoName(repo), number: pr.number, folder: this.here.root, file, ...(this.here.on ? { on: this.here.on } : {}) } : null;
   }
 
   /** One file of the pull request's diff as a tab in the main panel, named after the file; its tab where it is open. */
