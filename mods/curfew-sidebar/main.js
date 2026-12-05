@@ -9,7 +9,9 @@
 // A project's + opens the + menu (mods/curfew-new-session, props kind "worktree"). Its Terminal
 // and agents make a workspace que's way, at once (workspace.mjs: a generated name for the branch
 // and the folder, a fetch, origin/<default> as the base, the .worktreeinclude files, que.toml's
-// setup ahead of the agent). The menu hands the request over through shared("curfew-new-workspace")
+// setup ahead of the agent), on the project's machine: for a project on another machine the steps
+// run there, under that machine's home folder, and the space opens there. The menu hands the
+// request over through shared("curfew-new-workspace")
 // and closes, since closing an overlay cancels its tasks; this list takes it, runs the steps and
 // shows a preparing row under the project (the neutral working mark and the step) until the new
 // space's own row takes its place, or the reason it failed until dismissed. The menu then sends
@@ -40,9 +42,8 @@
 
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { spaces, panes, machines, run, openOverlay, closeOverlay, exec, hc, layout, theme, watchFolder, pickFolder, props, knownAgents, appHome, home, readTextFile, shared, setShared, notify, nextCommand, window as appWindow } from "herdr";
-import * as fs from "fs/promises";
-import { Failure, prepareWorkspace, randomName, worktreeRoot } from "./workspace.mjs";
+import { spaces, panes, machines, run, openOverlay, closeOverlay, exec, hc, layout, theme, watchFolder, pickFolder, props, home, readTextFile, shared, setShared, notify, nextCommand, window as appWindow } from "herdr";
+import { Failure, prepareWorkspace, randomName, remoteHost, worktreeRoot } from "./workspace.mjs";
 import { isClaude, nextTitles, paneTitle, cleanKept, runningName } from "./titles.mjs";
 import { planRemoval, recordProcesses, stopProcesses, deleteWorktrees, isDirty, keptOnClose } from "./remove.mjs";
 
@@ -66,8 +67,9 @@ const labelFont = () => {
 const sectionLabel = (name) => name;
 const icon = (name, size = 14) => svg(`mods/curfew-sidebar/${name}.svg`).size(size).flex_none();
 
-// The + menu's requests for a new workspace: [{ id, at, repo, key, project, from, tab, argv }]
-// (mods/curfew-new-session). One older than STALE (left over from a quit, say) is dropped.
+// The + menu's requests for a new workspace: [{ id, at, repo, key, project, machine, from, tab,
+// argv }] (mods/curfew-new-session; machine: the project's, null for this computer). One older
+// than STALE (left over from a quit, say) is dropped.
 const NEW_WORKSPACE = "curfew-new-workspace";
 const STALE = 30_000;
 // A made workspace whose space hasn't shown by then says so.
@@ -81,6 +83,16 @@ const REMOVE_PROJECT = "curfew-remove-project";
 const CLOSE_WORKSPACE = "curfew-close-workspace";
 // A project's main checkout, from its key (where git keeps the repository: <main>/.git).
 const mainOf = (key) => JSON.parse(key)[1].replace(/\/\.git$/, "");
+// A project's machine, from its key: its name, or null for this computer.
+const machineOf = (key) => {
+  const m = JSON.parse(key)[0];
+  return typeof m === "string" && m ? m : null;
+};
+// A workspace being made is the project's by its key, else by its main checkout on the same
+// machine (one path on two machines is two projects).
+const madeIn = (job, key) => job.key === key || (job.machine === machineOf(key) && job.repo === mainOf(key));
+// Paths with ~ for the home folder, as que writes them: `dir` is the home on the path's machine.
+const tilde = (text, dir) => (dir ? text.split(dir).join("~") : text);
 // A key from another mod, as [machine, git dir], or null when it isn't one.
 function parseKey(key) {
   try {
@@ -104,17 +116,6 @@ function dialogHeight(plan, busy, path) {
 // The Close dialog's overlay: its card is 271 tall with the checkbox checked (245 without), dirty
 // or not (mods/curfew-project's renderClose), and a card taller than the overlay would be cut.
 const CLOSE_HEIGHT = 280;
-
-// curfew's Claude launcher (mods/curfew-claude), started with sh so it needs no +x bit.
-const LAUNCHER = () => `${appHome()}/mods/curfew-claude/claude`;
-
-// How Claude Code starts: through the launcher when it is here (this computer only), else the way
-// the + menu starts it (programs.json's run), else plain claude.
-async function claudeArgv(machine) {
-  if (!machine && (await fs.exists(LAUNCHER()).catch(() => false))) return ["sh", LAUNCHER()];
-  const claude = await knownAgents({ on: machine }).then((agents) => agents.find((a) => a.key === "claude"), () => null);
-  return claude?.installed ? claude.run : ["claude"];
-}
 
 // The working mark: four 3px dots on a 2×2 grid at a 5px pitch, rippling from the top-left.
 // "frames" samples que's ripple every 100 ms (the timing of que's menu-bar mark): each dot grows
@@ -187,7 +188,8 @@ export default class QueSidebar extends View {
     this.watching = new Set();
     this.working = {}; // space -> it was working at the last render
     this.folded = new Set(JSON.parse(localStorage.getItem("folded") ?? "[]"));
-    this.jobs = []; // workspaces being made: { id, key, repo, project, from, name, path, step, error }
+    this.jobs = []; // workspaces being made: { id, key, repo, machine, project, from, name, path, step, error }
+    this.homes = {}; // other machines' home folders, by name, once asked (their jobs' worktree roots)
     this.removals = []; // worktrees being deleted, apart from the jobs: { id, key, project, name, path, step, error }
     this.removing = new Set(); // the projects (keys) being removed
     this.planning = new Set(); // the projects whose Remove dialog is being worked out
@@ -294,25 +296,15 @@ export default class QueSidebar extends View {
       props: { kind: "space", space: s.id, git, workspace: !this.kept(s, g, spaces(), panes()) } });
   }
 
-  // herdr's worktree dialog: a new worktree running Claude Code, herdr asking for its branch.
-  newWorktree(r) {
-    claudeArgv(r.s.machine).then((argv) => openOverlay({ mod: "worktree", kind: "dialog", width: 460, height: 280, props: { space: r.s.id, folder: r.g.top, action: "new", argv } }));
-  }
-
-  // que's project +: the + menu, whose Terminal and agents come back here as requests (take).
-  // A project on another machine gets herdr's worktree dialog for now: workspace.mjs runs git and
-  // reads que.toml on this computer only.
+  // que's project +: the + menu, whose Terminal and agents come back here as requests (take). A
+  // project on another machine gets it too, told that machine: its workspace is made there.
   newWorkspace(p) {
     const r = p.rows[0];
-    if (JSON.parse(p.repo)[0]) {
-      if (r) this.newWorktree(r);
-      return;
-    }
     // One project menu at a time (a key can open another while one is up): two would both take a
     // `curfew-new-session.terminal` and make two workspaces.
     if (this.projectMenu) closeOverlay(this.projectMenu);
     this.projectMenu = openOverlay({ mod: "curfew-new-session", kind: "popup", width: 250, height: 520,
-      props: { kind: "worktree", repo: mainOf(p.repo), key: p.repo, space: r?.s.id ?? null, project: p.name } });
+      props: { kind: "worktree", repo: mainOf(p.repo), key: p.repo, space: r?.s.id ?? null, project: p.name, machine: machineOf(p.repo) } });
   }
 
   // The shown space's project, for the new-workspace command (asked of git when no render has yet).
@@ -395,8 +387,7 @@ export default class QueSidebar extends View {
 
   // A workspace of the project is being made (its row shows and hasn't failed).
   creating(key) {
-    const main = mainOf(key);
-    return this.jobs.some((j) => !j.error && (j.key === key || j.repo === main));
+    return this.jobs.some((j) => !j.error && madeIn(j, key));
   }
 
   // A workspace of the project is closing with its worktree (until that deletion has ended).
@@ -449,7 +440,7 @@ export default class QueSidebar extends View {
     const closing = (Array.isArray(r.spaces) ? r.spaces : []).map((id) => sp.find((s) => s.id === id)).filter(Boolean);
     const paths = here && Array.isArray(r.worktrees) ? [...new Set(r.worktrees.filter((p) => typeof p === "string" && p))] : [];
     this.removing.add(key);
-    this.jobs = this.jobs.filter((j) => !(j.error && (j.key === key || j.repo === main)));
+    this.jobs = this.jobs.filter((j) => !(j.error && madeIn(j, key)));
     if (this.folded.delete(key)) localStorage.setItem("folded", JSON.stringify([...this.folded]));
     this.retire({ id: r.id, key, project: name, closing, paths, here }, cx, () => this.removing.delete(key));
   }
@@ -579,17 +570,42 @@ export default class QueSidebar extends View {
   }
 
   // Its row shows at once, under its project (unfolded, and PROJECTS), with the first name
-  // drawn.
+  // drawn. It is made on the request's machine (null: this computer), which the project's key
+  // names too: that one counts when the request names none, so a path on another machine is
+  // never taken for one here.
   start(r, cx) {
     const key = typeof r.key === "string" ? r.key : null;
-    const job = { id: r.id, key, repo: r.repo, project: r.project || base(r.repo), from: r.from ?? null, name: randomName(), path: "", step: "preparing", error: "" };
+    const named = typeof r.machine === "string" && r.machine ? r.machine : parseKey(key)?.[0];
+    const machine = typeof named === "string" && named ? named : null;
+    const job = { id: r.id, key, repo: r.repo, machine, project: r.project || base(r.repo), from: r.from ?? null, name: randomName(), path: "", step: "preparing", error: "" };
     this.jobs.push(job);
     if ([key, "section:projects"].filter((k) => k && this.folded.delete(k)).length) localStorage.setItem("folded", JSON.stringify([...this.folded]));
     cx.spawn(async (cx) => this.make(job, r, cx));
   }
 
-  // The steps, then the space: in the worktree, its first tab the agent (with que.toml's setup
-  // ahead of it) or a shell. A step that fails leaves nothing behind and its reason on the row.
+  // Where a job's steps run: this computer's host, or one on the job's machine (workspace.mjs's
+  // remoteHost) with that machine's home folder, asked of it once and kept. A machine that isn't
+  // connected, or doesn't say where its home is, fails the job.
+  async hostOn(machine) {
+    if (!machine) return this.host;
+    if (!machines().some((m) => m.name === machine && m.layout === "ready")) throw new Failure(`${machine} is not connected`);
+    if (!this.homes[machine]) {
+      let r;
+      try {
+        r = await exec("sh", ["-c", 'printf %s "$HOME"'], { on: machine, timeout: 10_000 });
+      } catch (e) {
+        throw new Failure(`could not reach ${machine}: ${e?.message ?? e}`);
+      }
+      const dir = r.code === 0 ? (r.stdout ?? "").trim().replace(/\/+$/, "") : "";
+      if (!dir.startsWith("/")) throw new Failure(`could not read the home folder on ${machine}`);
+      this.homes[machine] = dir;
+    }
+    return remoteHost({ exec, machine, home: this.homes[machine], log: (m) => this.host.log(`${machine}: ${m}`) });
+  }
+
+  // The steps, then the space: in the worktree, on the job's machine, its first tab the agent
+  // (with que.toml's setup ahead of it) or a shell. A step that fails leaves nothing behind and
+  // its reason on the row.
   async make(job, r, cx) {
     // A reload of this mod mid-way must not stop the steps half done: only the redraw is lost.
     const redraw = () => {
@@ -597,8 +613,11 @@ export default class QueSidebar extends View {
         cx.notify();
       } catch {}
     };
+    // The home folder on the job's machine, for its paths shown with ~ (unknown until asked).
+    const dir = () => (job.machine ? this.homes[job.machine] : home());
     try {
-      const made = await prepareWorkspace(this.host, { repo: job.repo, agent: Array.isArray(r.argv) && r.argv.length ? r.argv : null }, {
+      const host = await this.hostOn(job.machine);
+      const made = await prepareWorkspace(host, { repo: job.repo, agent: Array.isArray(r.argv) && r.argv.length ? r.argv : null }, {
         first: job.name,
         taken: this.names,
         onName: (name, path) => {
@@ -615,27 +634,27 @@ export default class QueSidebar extends View {
       job.step = "opening";
       const shown = spaces().find((s) => s.active)?.id ?? null;
       // Unnamed, so it follows its folder and nests under the repo, like herdr's own worktree spaces.
-      run("space.new", { folder: made.path, machine: "", ...(typeof r.tab === "string" && r.tab ? { tab: r.tab } : {}), ...(made.argv ? { argv: made.argv } : {}) });
+      run("space.new", { folder: made.path, machine: job.machine ?? "", ...(typeof r.tab === "string" && r.tab ? { tab: r.tab } : {}), ...(made.argv ? { argv: made.argv } : {}) });
       // herdr shows a new space, as que shows the new workspace; but que never pulls back someone
       // who has gone to another space since asking.
       if (job.from && shown && shown !== job.from) run("space.select", { id: shown });
       redraw();
       cx.timer.after(OPENING, (cx) => {
         if (this.jobs.includes(job) && !job.error) {
-          job.error = `its space did not open; the worktree is at ${job.path.split(home()).join("~")}`;
+          job.error = `its space did not open; the worktree is at ${tilde(job.path, dir())}`;
           cx.notify();
         }
       });
     } catch (e) {
-      // Paths with ~ for the home folder, as que writes them.
-      job.error = (e instanceof Failure ? e.message : String(e?.message ?? e)).split(home()).join("~");
+      job.error = tilde(e instanceof Failure ? e.message : String(e?.message ?? e), dir());
       redraw();
     }
   }
 
-  // The preparing row goes once the made space's own row can show (git has answered for it).
+  // The preparing row goes once the made space's own row can show (git has answered for it): a
+  // space on the job's machine, in its worktree.
   settle(sp, ps) {
-    const shows = (job) => sp.some((s) => !s.machine && (s.folder === job.path || place(s, ps) === job.path) && this.git[where(s, ps)]);
+    const shows = (job) => sp.some((s) => (s.machine || null) === job.machine && (s.folder === job.path || place(s, ps) === job.path) && this.git[where(s, ps)]);
     if (this.jobs.some((j) => !j.error && j.step === "opening" && shows(j))) this.jobs = this.jobs.filter((j) => j.error || j.step !== "opening" || !shows(j));
   }
 
@@ -862,7 +881,7 @@ export default class QueSidebar extends View {
     }
     for (const p of projects.values()) p.rows.sort((a, b) => a.g.linked - b.g.linked);
     for (const job of this.jobs) {
-      const key = (job.key && projects.has(job.key) && job.key) || [...projects.keys()].find((k) => mainOf(k) === job.repo) || job.key || JSON.stringify([null, `${job.repo}/.git`]);
+      const key = (job.key && projects.has(job.key) && job.key) || [...projects.keys()].find((k) => madeIn(job, k)) || job.key || JSON.stringify([job.machine, `${job.repo}/.git`]);
       if (!projects.has(key)) projects.set(key, { repo: key, name: job.project, rows: [] });
       (projects.get(key).jobs ??= []).push(job);
     }

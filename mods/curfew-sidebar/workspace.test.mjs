@@ -2,6 +2,8 @@
 // The new-workspace steps (workspace.mjs) on node's host, against throwaway git repositories (and a
 // bare one as their origin) in a temp folder ($CURFEW_TEST_TMP, else the system's), with a temp
 // home for ~/.herdr/worktrees and git's config: never the real home or a real repository.
+// remoteHost runs them through an `exec` standing in for another machine's, which runs here and
+// notes each call.
 import { test, describe, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { execFile, execFileSync } from "node:child_process";
@@ -467,5 +469,73 @@ describe("prepareWorkspace", () => {
     assert.deepEqual(steps, []);
     assert.equal(t.git(repo, "branch", "--list", "warm-wavy-walrus"), "");
     assert.ok(!existsSync(join(t.home, ".herdr")));
+  });
+});
+
+describe("remoteHost", () => {
+  /** herdr's exec for another machine, standing in: runs here on node's host, noting each call. */
+  const elsewhere = (calls) => (command, args, opts) => {
+    calls.push([command, args, opts]);
+    return t.host.exec(command, args, opts);
+  };
+
+  test("every command runs on the machine, the caller's options kept", async () => {
+    const calls = [];
+    const exec = async (...call) => (calls.push(call), { code: 0, stdout: "ok\n", stderr: "" });
+    const host = W.remoteHost({ exec, machine: "studio", home: "/Users/sam" });
+    assert.deepEqual(await host.exec("git", ["status"], { cwd: "/Users/sam/shop", timeout: 5000 }), { code: 0, stdout: "ok\n", stderr: "" });
+    await host.exec("git", ["remote"]);
+    await host.exec("sh", ["-c", "true"], { on: null, timeout: 10 });
+    assert.deepEqual(calls, [
+      ["git", ["status"], { cwd: "/Users/sam/shop", timeout: 5000, on: "studio" }],
+      ["git", ["remote"], { on: "studio" }],
+      ["sh", ["-c", "true"], { on: "studio", timeout: 10 }],
+    ]);
+  });
+
+  test("home() is the machine's home folder; log is the caller's", () => {
+    const logs = [];
+    const host = W.remoteHost({ exec: () => Promise.reject(new Error("not called")), machine: "studio", home: "/Users/sam", log: (m) => logs.push(m) });
+    assert.equal(host.home(), "/Users/sam");
+    host.log("hello");
+    assert.deepEqual(logs, ["hello"]);
+    assert.equal(W.remoteHost({ exec: () => {}, machine: "studio", home: "/Users/sam" }).log, undefined);
+  });
+
+  test("readTextFile reads there: the text as it is, null for a missing file, a rejection for one it can't read", async () => {
+    const calls = [];
+    const host = W.remoteHost({ exec: elsewhere(calls), machine: "studio", home: t.home });
+    const repo = t.repo("sam's shop"); // a space and a quote: the path is an argument, not script
+    writeFileSync(join(repo, "que.toml"), 'setup = "make"\n\n');
+    assert.equal(await host.readTextFile(join(repo, "que.toml")), 'setup = "make"\n\n');
+    assert.equal(await host.readTextFile(join(repo, ".worktreeinclude")), null);
+    assert.equal(await host.readTextFile(join(t.dir, "gone", "que.toml")), null);
+    writeFileSync(join(repo, ".worktreeinclude"), ".env\n");
+    chmodSync(join(repo, ".worktreeinclude"), 0o000);
+    await assert.rejects(host.readTextFile(join(repo, ".worktreeinclude")), /Permission denied/);
+    assert.ok(calls.length === 4 && calls.every(([, , opts]) => opts.on === "studio"));
+  });
+
+  test("readRepoConfig there reads as it does here: no files is silent, no log and no warning", async () => {
+    const host = W.remoteHost({ exec: elsewhere([]), machine: "studio", home: t.home, log: (m) => t.logs.push(m) });
+    const repo = t.repo();
+    assert.deepEqual(await W.readRepoConfig(host, repo), { setup: null, defaultBranch: null, include: [], warning: null });
+    assert.deepEqual(t.logs, []);
+    writeFileSync(join(repo, "que.toml"), 'setup = "make"\nworktree_include = [".env"]\n');
+    writeFileSync(join(repo, ".worktreeinclude"), "a\n");
+    assert.deepEqual(await W.readRepoConfig(host, repo), { setup: "make", defaultBranch: null, include: [".env", "a"], warning: null });
+    assert.deepEqual(await W.readRepoConfig(host, repo), await W.readRepoConfig(t.host, repo));
+  });
+
+  test("prepareWorkspace on it runs every step there, under that machine's home", async () => {
+    const calls = [];
+    const { repo } = t.cloned();
+    writeFileSync(join(repo, "que.toml"), 'setup = "make"\n');
+    const host = W.remoteHost({ exec: elsewhere(calls), machine: "studio", home: t.home });
+    const got = await W.prepareWorkspace(host, { repo, agent: ["claude"] }, { first: "calm-quiet-otter" });
+    assert.equal(got.path, join(t.home, ".herdr", "worktrees", "shop", "calm-quiet-otter"));
+    assert.deepEqual(got.argv, W.setupArgv("make", ["claude"]));
+    assert.equal(t.git(got.path, "symbolic-ref", "--short", "HEAD"), "calm-quiet-otter");
+    assert.ok(calls.length > 0 && calls.every(([, , opts]) => opts.on === "studio"), "nothing ran but through the machine's exec");
   });
 });
