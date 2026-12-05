@@ -114,6 +114,11 @@ which open herdr's own worktree dialog. Picking Terminal or an agent makes a wor
   starts;
 - a "preparing" row under the project until the new space opens.
 
+A project on another machine works the same way. The menu lists that machine's agents, and the
+worktree is made on that machine: under its own `~/.herdr/worktrees/<repo>`, from its
+checkout's `origin`, with its `.worktreeinclude` and `que.toml`. Claude Code starts plainly
+there, since the launcher is a path on this computer.
+
 Once a Claude Code session in the new space names itself (from its first prompt, or
 `/rename`), the row takes that name; the branch is in the row's tooltip. A space you rename
 keeps your name.

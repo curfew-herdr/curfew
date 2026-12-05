@@ -12,7 +12,8 @@
 // takes the worktree and its branch away again, and only gitignored files are copied.
 //
 // Runs on a `host` { exec(cmd, args, { cwd, timeout }), readTextFile(path), home(), log?(msg) }:
-// herdr's in the sidebar, node's in workspace.test.mjs.
+// herdr's in the sidebar for a project on this computer, remoteHost's for a project on another
+// machine (every step runs there, under that machine's home), node's in workspace.test.mjs.
 
 /** herdr's worktree root (the shipped worktree mod's ROOT), so its Open worktree… lists these too. */
 export const worktreeRoot = (home) => `${home}/.herdr/worktrees`;
@@ -20,6 +21,34 @@ const base = (path) => path.replace(/\/+$/, "").split("/").pop();
 
 /** A step that failed; its message is the row's error line. */
 export class Failure extends Error {}
+
+// ---- another machine's host --------------------------------------------------------------------
+
+// Prints $1; exits 10 when it isn't there, which reads as herdr's readTextFile's null for a file
+// that is absent here.
+const READ = `[ -e "$1" ] || exit 10
+exec cat -- "$1"`;
+
+/**
+ * A host for a project on another machine, from herdr's `exec`: every command runs there (`on:
+ * machine`, the caller's cwd and timeout kept), files are read there (null when absent, as on this
+ * computer; a file that can't be read rejects), and `home` is that machine's home folder, which the
+ * caller asks of it first.
+ */
+export function remoteHost({ exec, machine, home, log }) {
+  const run = (cmd, args, opts = {}) => exec(cmd, args, { ...opts, on: machine });
+  return {
+    exec: run,
+    async readTextFile(path) {
+      const r = await run("sh", ["-c", READ, "sh", path], { timeout: 10_000 });
+      if (r.code === 0) return r.stdout ?? "";
+      if (r.code === 10) return null;
+      throw new Error((r.stderr ?? "").trim() || `exit ${r.code}`);
+    },
+    home: () => home,
+    log,
+  };
+}
 
 // ---- names: que's src/shared/names.ts ----------------------------------------------------------
 

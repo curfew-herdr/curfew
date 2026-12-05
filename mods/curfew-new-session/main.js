@@ -5,14 +5,18 @@
 //   this computer or a connected machine (the shown space's machine at first; Tab and Shift+Tab
 //   step through them), and the agents listed are the ones installed there. A session on another
 //   machine starts in that machine's home. With no other machine the row is not there.
-// - props { kind: "worktree", repo, key, space, project }, a project's +: a dim header naming the
-//   project, the same choices, then "Named worktree…" (herdr's worktree dialog, for a branch of your
-//   own, running Claude Code) and "Open worktree…". Terminal or an agent makes a new workspace at
-//   once, que's way: the request goes to the sidebar through shared("curfew-new-workspace") (and a
-//   `curfew-sidebar.take` to wake it) and this menu closes, since closing an overlay cancels its
-//   unfinished tasks; curfew-sidebar runs the steps (its workspace.mjs) and shows the preparing
-//   row. The commands `curfew-new-session.terminal`, `.agent-1` … `.agent-9`, `.named` and
-//   `.open` pick as a click does (for keys and scripts).
+// - props { kind: "worktree", repo, key, space, project, machine }, a project's +: a dim header
+//   naming the project, the same choices, then "Named worktree…" (herdr's worktree dialog, for a
+//   branch of your own, running Claude Code) and "Open worktree…". `machine` is the machine the
+//   project is on (null: this computer), `repo` a path there and `space` one of the project's
+//   spaces there (or null). The agents listed are the ones installed on that machine, and there
+//   is no "On" row: a project lives on one machine. Herdr's dialog gets the space when there is
+//   one, else the repo's folder and the machine. Terminal or an agent makes a new workspace at
+//   once, que's way: the request, with the machine, goes to the sidebar through
+//   shared("curfew-new-workspace") (and a `curfew-sidebar.take` to wake it) and this menu closes,
+//   since closing an overlay cancels its unfinished tasks; curfew-sidebar runs the steps (its
+//   workspace.mjs) and shows the preparing row. The commands `curfew-new-session.terminal`,
+//   `.agent-1` … `.agent-9`, `.named` and `.open` pick as a click does (for keys and scripts).
 // Agents start the way the + menu starts them (programs.json's run), except Claude Code on this
 // computer: through curfew's launcher when it is here (mods/curfew-claude/claude, started with sh
 // so it needs no +x). The launcher's path means nothing on another machine, so there Claude Code
@@ -47,9 +51,11 @@ export default class NewSession extends View {
   init(_props, cx) {
     this.worktree = props()?.kind === "worktree" ? props() : null;
     // Where the session starts (null: this computer). The shown space's machine when it can take
-    // one, as herdr's + menu follows it; a project's + always means this computer.
+    // one, as herdr's + menu follows it; a project's + means the project's machine.
     const shown = spaces().find((s) => s.active)?.machine ?? null;
-    this.machine = !this.worktree && places().includes(shown) ? shown : null;
+    const own = this.worktree?.machine;
+    if (this.worktree) this.machine = typeof own === "string" && own !== "" ? own : null;
+    else this.machine = places().includes(shown) ? shown : null;
     this.agents = shared(KNOWN)?.[this.machine ?? ""] ?? [];
     this.handle = cx.focus_handle();
     this.handle.focus();
@@ -121,6 +127,7 @@ export default class NewSession extends View {
       repo: p.repo,
       key: p.key ?? null,
       project: p.project ?? "",
+      machine: this.machine, // the project's machine, null for this computer
       from: spaces().find((s) => s.active)?.id ?? null, // where the person was, to show the new space only if still there
       tab: agent?.name ?? null,
       argv: agent?.run ?? null,
@@ -131,15 +138,17 @@ export default class NewSession extends View {
   }
 
   // Herdr's worktree dialog on the project's main checkout: "new" asks for a branch and starts
-  // Claude Code there (as the sidebar's + did before), "open" lists the repo's checkouts.
+  // Claude Code there (as the sidebar's + did before), "open" lists the repo's checkouts. It goes
+  // by the project's space when there is one, else by the folder on the project's machine. Claude
+  // Code starts through the launcher only on this computer; elsewhere as that machine reports it.
   dialog(action) {
     if (this.picked) return;
     this.picked = true;
     const p = this.worktree;
     closeOverlay(p.overlay);
     const claude = this.agents.find((a) => a.key === "claude");
-    const argv = this.launcher ? ["sh", LAUNCHER()] : claude?.installed ? claude.run : ["claude"];
-    const target = { ...(p.space ? { space: p.space } : {}), folder: p.repo };
+    const argv = this.launcher && this.machine === null ? ["sh", LAUNCHER()] : claude?.installed ? claude.run : ["claude"];
+    const target = { ...(p.space ? { space: p.space } : {}), folder: p.repo, ...(this.machine ? { machine: this.machine } : {}) };
     if (action === "new") openOverlay({ mod: "worktree", kind: "dialog", width: 460, height: 280, props: { ...target, action: "new", argv } });
     else openOverlay({ mod: "worktree", kind: "dialog", width: 560, height: 480, props: { ...target, action: "open" } });
   }
@@ -184,10 +193,10 @@ export default class NewSession extends View {
   render(cx) {
     const t = theme();
     const w = this.worktree;
-    // A project's + always starts on this computer, so it never shows the switch.
-    const targets = w ? [null] : places();
-    // The selected machine went away while the menu was open: back to this computer, so the menu
-    // never starts a session somewhere it no longer shows.
+    // A project's + always starts on the project's machine, so it never shows the switch.
+    const targets = w ? [this.machine] : places();
+    // The selected machine went away while the Terminals + was open: back to this computer, so the
+    // menu never starts a session somewhere it no longer shows.
     if (!targets.includes(this.machine)) this.select(null, cx);
     const switching = targets.length > 1;
     const installed = this.installed();

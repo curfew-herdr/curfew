@@ -243,7 +243,10 @@ mixed from `foreground` and `muted` at 45%) and `#ef2929` (`ansi9`, the bad tone
   default branch), with the gitignored files listed in `.worktreeinclude` (or `que.toml`'s
   `worktree_include`) copied in and `que.toml`'s `setup` run in the new terminal before the
   agent. Claude Code starts through the launcher (`mods/curfew-claude/claude`) when it is
-  there. Folder-plus picks a folder and opens it as a space: with the system's folder dialog,
+  there. A project on another machine gets the same popup with that machine's agents, and its
+  worktree is made on that machine (git and the copying run there, through `exec` with `on`;
+  the folder is under that machine's `~/.herdr/worktrees`), Claude Code started plainly.
+  Folder-plus picks a folder and opens it as a space: with the system's folder dialog,
   or, with another machine connected, with the Add project dialog (`curfew-folder`, 520×500),
   since the system's dialog only browses this computer. The dialog has the same `On` row,
   the folder shown (home as `~`, starting in the chosen machine's home), a filter, and that
@@ -379,7 +382,9 @@ mixed from `foreground` and `muted` at 45%) and `#ef2929` (`ansi9`, the bad tone
     shown space's project and `curfew-sidebar.close-workspace` asks the same for the shown space.
   - `curfew-new-session`: the `+` popup; `knownAgents`, `shared`/`setShared` (`new-menu.agents`,
     the shipped `new-menu`'s cache), `run("space.new")`, and herdr's `worktree` dialog. With
-    another machine connected (`machines()`), its `On` row picks where the session starts.
+    another machine connected (`machines()`), its `On` row picks where the session starts; a
+    project on another machine names it in the popup's props (`machine`), and the request to
+    the sidebar carries it.
   - `curfew-folder`: the Add project dialog the sidebar opens instead of `pickFolder` while
     another machine is connected; `machines`, `exec` with `on` (the folder listing, in
     `folder.mjs`), `pickFolder` (Browse…, this computer), `run("space.new", {folder, machine})`.
@@ -517,7 +522,8 @@ mixed from `foreground` and `muted` at 45%) and `#ef2929` (`ansi9`, the bad tone
 - With another machine connected (`hc machine add`): the Terminals `+` shows the `On` row and
   a choice under that machine starts a session there; Add project opens the dialog, lists
   that machine's folders and opens the one shown as a space on it; a session or a project on
-  that machine carries its name. With no other machine, the `+` popup has no `On` row and
+  that machine carries its name, and that project's `+` opens the same popup as a local
+  project's, where Terminal or an agent makes a worktree on that machine. With no other machine, the `+` popup has no `On` row and
   Add project is the system's folder dialog.
 - The sidebar shows the TERMINALS and PROJECTS heads, each with its count, and under them
   herdr's agents list, its `Agents` head with the sort button; a space in a git repo sits under
