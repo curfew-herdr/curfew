@@ -12,7 +12,7 @@
 
 import { View, div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { theme, appHome, readTextFile, watchFolder, openOverlay, props } from "herdr";
+import { theme, appHome, readTextFile, watchFolder, openOverlay, props, settings } from "herdr";
 import { WINDOWS, blank, decodeUsage, fit, hhmm, level, percent, tooltipOf, unlimited } from "./usage.mjs";
 
 // que's --fg-secondary (#c9c9c9) lies between foreground and muted; the theme has no name for it.
@@ -22,8 +22,15 @@ function secondary(t) {
   return "#" + [0, 1, 2].map((i) => Math.round(ch(t.foreground, i) * 0.55 + ch(t.muted, i) * 0.45).toString(16).padStart(2, "0")).join("");
 }
 
-const MONO = "Menlo";
-const CHAR_PX = 6.7; // Menlo at 11px, a little over its advance
+// The mono text's font is the terminal font: the layout's own if it sets one, else the person's
+// pick in Settings > Look, else herdr's JetBrains Mono (also the answer when settings() has none).
+const monoFont = () => {
+  try {
+    const own = settings()?.font_family;
+    return typeof own === "string" && own ? own : "JetBrains Mono";
+  } catch { return "JetBrains Mono"; }
+};
+const CHAR_PX = 6.7; // a little over a mono advance at 11px (JetBrains Mono 6.6, Menlo 6.63)
 const CARD = { width: 340, height: 140 };
 const DIR = () => `${appHome()}/curfew`;
 
@@ -35,7 +42,7 @@ function chip({ id, u, t, now, width, hovered, onHover, onClick }) {
   const num = !u ? t.dim : hovered ? t.foreground : t.muted;
   return h_flex().id(`${id}-row`).size_full().px(5).items_center().justify_end().overflow_hidden()
     .child(h_flex().id(id).h(22).px(4).gap(10).flex_none().items_center().rounded(2)
-      .font_family(MONO).text_size(11).cursor_pointer()
+      .font_family(monoFont()).text_size(11).cursor_pointer()
       .when(hovered, (el) => el.bg(t.hover))
       .tooltip(tooltipOf(u, now))
       .on_hover(onHover)
@@ -64,7 +71,7 @@ function card({ u, t, now }) {
           .child(div().h_full().w(`${Math.min(pct, 100)}%`).bg(toneOf(w, t) ?? t.muted))));
   };
   return v_flex().id("usage-card").size_full().bg(t.popover).pt(12).pb(10).px(14).gap(10)
-    .font_family(MONO).text_size(11).text_color(t.dim)
+    .font_family(monoFont()).text_size(11).text_color(t.dim)
     .child(div().text_size(10).font_medium().text_color(secondary(t)).child("CLAUDE USAGE"))
     .children(WINDOWS.map(line))
     .child(div().h(1).flex_none().bg(t.border))

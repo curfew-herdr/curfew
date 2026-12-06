@@ -5,7 +5,7 @@
 // with `herdr-app do mod.open '{"name":"curfew-claude"}'`; no layout shows it.
 import { View, div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { layout, theme, appHome, home, readTextFile } from "herdr";
+import { layout, theme, appHome, home, readTextFile, settings } from "herdr";
 import * as fs from "fs/promises";
 
 // que's --fg-secondary (#c9c9c9) lies between foreground and muted; the theme has no name for it.
@@ -15,9 +15,16 @@ function secondary(t) {
   return "#" + [0, 1, 2].map((i) => Math.round(ch(t.foreground, i) * 0.55 + ch(t.muted, i) * 0.45).toString(16).padStart(2, "0")).join("");
 }
 
-const MONO = "Menlo";
+// The mono text's font is the terminal font: the layout's own if it sets one, else the person's
+// pick in Settings > Look, else herdr's JetBrains Mono (also the answer when settings() has none).
+const monoFont = () => {
+  try {
+    const own = settings()?.font_family;
+    return typeof own === "string" && own ? own : "JetBrains Mono";
+  } catch { return "JetBrains Mono"; }
+};
 // The labels' font: a layout names its own with "label_font" in any block's props (sumi-work
-// does); without one they are Menlo, as in Curfew.
+// does); without one they are the mono font, as in Curfew.
 const labelFont = () => {
   const seek = (node) => {
     const own = node?.content?.props?.label_font;
@@ -25,7 +32,7 @@ const labelFont = () => {
     for (const child of node?.children ?? []) { const found = seek(child); if (found) return found; }
     return null;
   };
-  try { return seek(layout()) ?? MONO; } catch { return MONO; }
+  try { return seek(layout()) ?? monoFont(); } catch { return monoFont(); }
 };
 const DIR = () => `${appHome()}/mods/curfew-claude`;
 const DATA = () => `${appHome()}/curfew`;

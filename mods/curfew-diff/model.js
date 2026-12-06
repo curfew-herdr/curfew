@@ -11,8 +11,8 @@ import { wrapBreaks, hangFor } from "./vendor.js";
 export const LINE_H = 18, FILE_H = 32, GAP_H = 26, NOTE_H = 26, RUN_H = 20;
 export const HEAD_GAP = 6, HEAD_H = 26, TAIL_GAP = 10;
 export const BODY_LINE = 17, BODY_BLANK = 6, WHO_H = 18, SEP_H = 13, BODY_PAD = 8;
-export const CHAR_W = 7.23; // Menlo at 12px
-export const CODE_W = 6.63; // Menlo at 11px, a comment's code
+export const CHAR_W = 7.23; // Menlo's advance at 12px; JetBrains Mono's 7.2 fits within it
+export const CODE_W = 6.63; // Menlo's at 11px (JetBrains Mono: 6.6), a comment's code
 // Where a comment card starts: under the code, past the numbers and the sign (que's 106 and 60).
 export const CARD_LEFT = { unified: 106, split: 60 }, CARD_MAX = 640, CARD_RIGHT = 16;
 export const MAX_LINES = 20000;

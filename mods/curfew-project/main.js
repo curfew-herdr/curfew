@@ -30,7 +30,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { layout, theme, props, run, openOverlay, closeOverlay, shared, setShared, home, nextCommand } from "herdr";
+import { layout, theme, props, run, openOverlay, closeOverlay, shared, setShared, home, nextCommand, settings } from "herdr";
 import { closeWords, removeWords } from "./words.mjs";
 
 // que's --fg-secondary (#c9c9c9) lies between foreground and muted; the theme has no name for it.
@@ -44,9 +44,16 @@ const ACTION = "curfew-project-action";
 const REMOVE = "curfew-remove-project";
 const CLOSE = "curfew-close-workspace";
 const STALE = 30_000; // the sidebar drops older requests, so they go when a new one is added
-const MONO = "Menlo";
+// The mono text's font is the terminal font: the layout's own if it sets one, else the person's
+// pick in Settings > Look, else herdr's JetBrains Mono (also the answer when settings() has none).
+const monoFont = () => {
+  try {
+    const own = settings()?.font_family;
+    return typeof own === "string" && own ? own : "JetBrains Mono";
+  } catch { return "JetBrains Mono"; }
+};
 // The labels' font: a layout names its own with "label_font" in any block's props (sumi-work
-// does); without one they are Menlo, as in Curfew.
+// does); without one they are the mono font, as in Curfew.
 const labelFont = () => {
   const seek = (node) => {
     const own = node?.content?.props?.label_font;
@@ -54,7 +61,7 @@ const labelFont = () => {
     for (const child of node?.children ?? []) { const found = seek(child); if (found) return found; }
     return null;
   };
-  try { return seek(layout()) ?? MONO; } catch { return MONO; }
+  try { return seek(layout()) ?? monoFont(); } catch { return monoFont(); }
 };
 // One of this folder's icons, or by its path one of herdr's that its space menu draws, from the
 // person's install (not copied here).

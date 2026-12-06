@@ -234,8 +234,6 @@
   ],
   "background": "background",
   "theme": "curfew",
-  "font": "Menlo",
-  "font_size": 13,
   "ui_font": ".SystemUIFont",
   "terminal_padding": [
     6,

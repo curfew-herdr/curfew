@@ -59,6 +59,17 @@ copied too; without it Curfew falls back to herdr's default theme.
 
 Your own layout stays as it was: `ctrl-shift-l` (or the palette) switches back.
 
+## Fonts
+
+The terminals and the mods' mono text (labels, counts, diffs, file tabs, the usage readout) are
+in your terminal font: pick it in herdr's Settings > Look (Terminal font) and both follow at
+once. Until you pick one it is herdr's default, JetBrains Mono. The mods' other text is the
+system UI font. A font much wider than JetBrains Mono, or a proportional one, wraps diff lines
+late and can clip the usage readout.
+
+The terminals' text size is yours too: the stepper beside Terminal font, 14 px until you change
+it. The mods keep their own text sizes; herdr's zoom scales everything together.
+
 ## Claude Code sessions: the launcher
 
 Claude Code started from the sidebar's `+` menus (Terminals, and a project's) goes through
@@ -262,8 +273,9 @@ folders:
 
 ## Requirements
 
-- herdr (built against herdr-app 0.1.14), on macOS: the layout uses Menlo and the system UI
-  font and leaves room for the window buttons. Elsewhere herdr substitutes fonts; untried.
+- herdr (built against herdr-app 0.1.14), on macOS: the layout uses your terminal font
+  (JetBrains Mono, which ships with herdr, unless you pick another) and the system UI font, and
+  leaves room for the window buttons. Elsewhere herdr substitutes the UI font; untried.
 - git; gh, signed in (`gh auth login`), for pull requests (GitHub only); node 18 or later.
 - Claude Code, for the launcher and the usage readout.
 

@@ -3,7 +3,7 @@
 // diff tab, curfew-diff), or selects it where it is already open (curfew-files' filetab.js).
 //   props { folder, file, on? }: `file` absolute or relative to `folder`; `on`, a space on
 //   another machine: the file is read there, and only read.
-// A 36px header as the diff tab's toolbar: the path from the folder in Menlo 11, its folders `dim`
+// A 36px header as the diff tab's toolbar: the path from the folder in mono 11, its folders `dim`
 // and cut from their start so the name (`muted`) stays whole, the whole path the tooltip; at its
 // right, Save while there are edits, a dim Changed on disk with Reload and Overwrite in a conflict,
 // or a dim Read-only with the reason for its tooltip. Under it the file in herdr's Editor,
@@ -22,10 +22,18 @@
 // are edits, written only when that flips.
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, Editor, EditorState } from "gpui-base";
-import { props, readTextFile, writeTextFile, watchFolder, theme, shared, setShared, notify } from "herdr";
+import { props, readTextFile, writeTextFile, watchFolder, theme, shared, setShared, notify, settings } from "herdr";
 import { absoluteFile, shownPath, languageOf, textOf, editable, fileKey, marked, afterRead, refused, UNREADABLE, REWRITES } from "./view.mjs";
 
-const MONO = "Menlo", BAR_H = 36, DIRTY = "curfew-file.dirty";
+// The mono text's font is the terminal font: the layout's own if it sets one, else the person's
+// pick in Settings > Look, else herdr's JetBrains Mono (also the answer when settings() has none).
+const monoFont = () => {
+  try {
+    const own = settings()?.font_family;
+    return typeof own === "string" && own ? own : "JetBrains Mono";
+  } catch { return "JetBrains Mono"; }
+};
+const BAR_H = 36, DIRTY = "curfew-file.dirty";
 
 // Two theme colours mixed: `w` of b into a (curfew-diff's, for its in-between tones).
 function mix(a, b, w) {
@@ -131,7 +139,7 @@ export default class CurfewFile extends View {
   // The editor for a text: it takes edits, and tells of them, only where they may be saved.
   make(value, writable) {
     this.drop();
-    const code = EditorState.new({ language: languageOf(this.file), readonly: !writable, value, font_family: MONO, font_size: 12, syntax: syntax(theme()) });
+    const code = EditorState.new({ language: languageOf(this.file), readonly: !writable, value, font_family: monoFont(), font_size: 12, syntax: syntax(theme()) });
     if (writable) code.on("change", (_e, cx) => { if (this.code === code) this.changed(cx); });
     this.code = code; this.writable = writable;
   }
@@ -230,7 +238,7 @@ export default class CurfewFile extends View {
     const text = this.path, cut = Math.max(text.lastIndexOf("/"), text.lastIndexOf("\\")) + 1;
     const side = h_flex().ml_auto().pl(8).flex_none().gap(2).items_center();
     return h_flex().id("cf-header").h(BAR_H).flex_none().pl(16).pr(8).items_center().bg(t.background).border_b(1).border_color(t.border)
-      .font_family(MONO).text_size(11).text_color(t.dim)
+      .font_family(monoFont()).text_size(11).text_color(t.dim)
       .child(h_flex().id("cf-path").min_w(0).flex_shrink(1).overflow_hidden().whitespace_nowrap().tooltip(this.file ?? text)
         .when(cut > 0, (e) => e.child(div().min_w(0).flex_shrink(1).overflow_hidden().whitespace_nowrap().text_ellipsis_start().child(text.slice(0, cut))))
         .child(div().flex_none().text_color(t.muted).child(text.slice(cut))))
@@ -251,7 +259,7 @@ export default class CurfewFile extends View {
     return v_flex().id("curfew-file").size_full().min_h(0).bg(t.background).text_color(t.foreground).text_size(13)
       .on_key_down((e, cx) => { if (e.keystroke === "cmd-s" && this.writable) { cx.stop_propagation(); this.save(cx); } })
       .child(this.header(t))
-      .child(this.code ? Editor.new(this.code).flex_1().min_h(0)
+      .child(this.code ? Editor.new(this.code).font_family(monoFont()).flex_1().min_h(0)
         : div().flex_1().min_h(0).bg(t.chrome).px(16).py(14).text_size(12).text_color(t.dim).child(message));
   }
 }

@@ -9,7 +9,7 @@
 // selected. Discovery and storage: engine.mjs; rules: core.mjs.
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, Scrollbar, TextView } from "gpui-base";
-import { theme, shared, setShared, exec, appHome, watchFolder, readTextFile, writeTextFile, nextCommand } from "herdr";
+import { theme, shared, setShared, exec, appHome, watchFolder, readTextFile, writeTextFile, nextCommand, settings } from "herdr";
 import * as fs from "fs/promises";
 import * as core from "./core.mjs";
 import { makeEngine, EVERY, SIGNAL } from "./engine.mjs";
@@ -23,14 +23,21 @@ function secondary(t) {
   return "#" + [0, 1, 2].map((i) => Math.round(ch(t.foreground, i) * 0.55 + ch(t.muted, i) * 0.45).toString(16).padStart(2, "0")).join("");
 }
 
-const MONO = "Menlo";
+// The mono text's font is the terminal font: the layout's own if it sets one, else the person's
+// pick in Settings > Look, else herdr's JetBrains Mono (also the answer when settings() has none).
+const monoFont = () => {
+  try {
+    const own = settings()?.font_family;
+    return typeof own === "string" && own ? own : "JetBrains Mono";
+  } catch { return "JetBrains Mono"; }
+};
 // A prs.jsonl to read instead of the hook's (<app home>/curfew/prs.jsonl), for trying the view; null in use.
 const LOG_FILE = null;
 const engine = makeEngine({ exec, readTextFile, writeTextFile, appHome, mkdir: (path) => fs.mkdir(path, { recursive: true }), log: LOG_FILE ? () => LOG_FILE : undefined });
 
 const icon = (name, size = 16) => svg(`mods/curfew-prs/${name}.svg`).size(size).flex_none();
-const mono = (text, color, size = 11) => div().flex_none().font_family(MONO).text_size(size).text_color(color).child(text);
-const label = (t, text) => div().flex_none().font_family(MONO).text_size(10).font_medium().text_color(secondary(t)).child(text);
+const mono = (text, color, size = 11) => div().flex_none().font_family(monoFont()).text_size(size).text_color(color).child(text);
+const label = (t, text) => div().flex_none().font_family(monoFont()).text_size(10).font_medium().text_color(secondary(t)).child(text);
 // que's tones on the curfew theme: good, bad (the diff's red, as Changes draws it), busy, attention, neutral, muted.
 const tone = (t, name) => ({ good: t.done, bad: t.ansi9, busy: t.working, attention: t.blocked, neutral: t.idle, muted: t.unknown })[name] ?? t.dim;
 const rule = (t) => div().flex_none().mx(12).my(6).h(0).border_t(1).border_dashed().border_color(t.border);
@@ -440,7 +447,7 @@ export default class PullRequests extends View {
       .when(!on, (el) => el.hover((s) => s.bg(t.hover).text_color(t.foreground)))
       .tooltip(f.from ? `${f.from} → ${f.path}` : f.path)
       .on_click(() => this.openDiff(pr, f.path))
-      .child(div().w(14).flex_none().font_family(MONO).text_size(11).font_medium().text_color(tone(t, g.tone)).child(g.glyph))
+      .child(div().w(14).flex_none().font_family(monoFont()).text_size(11).font_medium().text_color(tone(t, g.tone)).child(g.glyph))
       .child(
         h_flex()
           .flex_1()
@@ -505,13 +512,13 @@ export default class PullRequests extends View {
         h_flex()
           .gap(8)
           .items_center()
-          .child(div().flex_none().font_family(MONO).text_size(11).font_medium().text_color(t.foreground).child(e.author))
+          .child(div().flex_none().font_family(monoFont()).text_size(11).font_medium().text_color(t.foreground).child(e.author))
           .when(Boolean(review), (el) => el.child(h_flex().flex_none().gap(5).items_center().child(dot(t, review.tone)).child(mono(review.label, tone(t, review.tone)))))
           .child(
             div()
               .id(`pr-comment-${i}-when`)
               .flex_none()
-              .font_family(MONO)
+              .font_family(monoFont())
               .text_size(11)
               .text_color(t.dim)
               .when(Boolean(e.url), (el) => el.cursor_pointer().hover((s) => s.text_color(t.muted)).on_click((_e, cx) => cx.open_url(e.url)))
@@ -523,7 +530,7 @@ export default class PullRequests extends View {
         el.child(
           div()
             .id(`pr-comment-${i}-path`)
-            .font_family(MONO)
+            .font_family(monoFont())
             .text_size(11)
             .text_color(t.accent)
             .cursor_pointer()
@@ -570,7 +577,7 @@ export default class PullRequests extends View {
     const body = [];
     // The title, then `● open · #188 ↗ · into <base>`, as que's (its files open their diffs).
     const link = (id, text, onClick) =>
-      div().id(id).flex_none().font_family(MONO).text_size(11).text_color(t.accent).cursor_pointer().hover((s) => s.text_color(t.foreground)).on_click(onClick).child(text);
+      div().id(id).flex_none().font_family(monoFont()).text_size(11).text_color(t.accent).cursor_pointer().hover((s) => s.text_color(t.foreground)).on_click(onClick).child(text);
     body.push(
       v_flex()
         .flex_none()
@@ -641,7 +648,7 @@ export default class PullRequests extends View {
                   .flex_1()
                   .min_w(0)
                   .truncate()
-                  .font_family(MONO)
+                  .font_family(monoFont())
                   .text_size(11)
                   .child(`${passing.length} passing${this.passingOpen ? "" : ` · ${passing.map((c) => c.name).join(", ")}`}`),
               ),
