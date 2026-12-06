@@ -14,9 +14,12 @@ swap the window for a dim board at night.
 
 Left to right: the sidebar (256 px), the work area (the rest), the review pane (320 px). No
 system title bar: the macOS window buttons sit at `[13, 13]` over the sidebar's top strip.
-Terminals are Menlo 13 px with `[6, 8]` padding; the mods' text is the system UI font
-(`.SystemUIFont`) unless marked Menlo. Colors below are the theme's names; the values are in
-**The theme** at the end of this section. Columns are divided by 1 px `border` lines.
+Terminals have `[6, 8]` padding and are in your terminal font and text size (the ones picked in
+herdr's Settings > Look; JetBrains Mono at 14 px, herdr's defaults, until you pick). The mods'
+text is the system UI font (`.SystemUIFont`) unless marked mono; mono text is in that same
+terminal font, at the sizes given below.
+Colors below are the theme's names; the values are in **The theme** at the end of this section.
+Columns are divided by 1 px `border` lines.
 
 - **Sidebar**, 256 px (180 to 520), on `chrome`, not resizable by drag.
   - **Title strip**, 40 px, drags the window. At its right end (10 px in) a 22 px search
@@ -28,17 +31,17 @@ Terminals are Menlo 13 px with `[6, 8]` padding; the mods' text is the system UI
     - **A section head**, a 30 px bar the sidebar's full width (the rows under it keep a 6 px
       inset), 14 px padding at the left and 11 px at the right, 6 px gaps, a 1 px `border` line
       along its top: TERMINALS's at the top of the list, PROJECTS's 8 px below what's above. Its
-      name at the left in Menlo 10 px medium `#c9c9c9`; at its right, always, its count (of
-      spaces or projects) in Menlo 11 px `dim`, then its button. It folds like a project's head
+      name at the left in mono 10 px medium `#c9c9c9`; at its right, always, its count (of
+      spaces or projects) in mono 11 px `dim`, then its button. It folds like a project's head
       (remembered), and folded, everything under it goes. Under the pointer it takes `hover`
       (square, no radius) and a 16 px chevron in `muted` (down when open, right when folded)
       comes in before the name, moving it right.
     - TERMINALS with a 22 px `+`. Under it, the spaces that aren't in any git repo. A session
-      on another machine has that machine's name after its own (Menlo 11 px `dim`).
+      on another machine has that machine's name after its own (mono 11 px `dim`).
     - PROJECTS with a folder-plus button (Add project). Under it, per git repository: a
       26 px head (2 px above it, 4 px radius) with a 16 px folder icon, the repo's name (12 px
-      medium, `muted`), then for a repo on another machine that machine's name (Menlo 11 px
-      `dim`); folded, its row count at the right in Menlo 11 px `dim`, preceded by
+      medium, `muted`), then for a repo on another machine that machine's name (mono 11 px
+      `dim`); folded, its row count at the right in mono 11 px `dim`, preceded by
       `2 done ·` in `done` when its spaces finished unseen. Under the pointer the head takes
       `hover`, the folder becomes a chevron (down when open, right when folded), the name turns
       `#c9c9c9`, and a `+` and an 18 px `⋯` appear at its right (no `⋯` while the project is
@@ -58,7 +61,7 @@ Terminals are Menlo 13 px with `[6, 8]` padding; the mods' text is the system UI
       right, `↑2 ↓1`
       against its upstream, then `›_` when a program other than an agent or shell runs in
       it. The shown space's row is on `selected`, a hovered one on `hover`. Under the pointer
-      the right side shows the status word instead (Menlo 11 px) and an 18 px `⋯`.
+      the right side shows the status word instead (mono 11 px) and an 18 px `⋯`.
   - **The agents list**, under the list: herdr's own `agents` mod as it ships, so its look is
     herdr's, in the theme's colors. On `chrome`, a 1 px `border` line along its top. A 41 px head:
     `Agents` (11.5 px medium, `dim`) 16 px in at the left, and at the right the sort button, a
@@ -85,7 +88,7 @@ Terminals are Menlo 13 px with `[6, 8]` padding; the mods' text is the system UI
       urgent one's tone.
   - **The foot**, 78 px: the quiet-hours chip (a 42 px block, its 26 px row centered with 8 px above and below), then a 36 px row: a gear
     (Settings) in a 36 px block and the usage readout filling the rest.
-    - **Usage readout**, Menlo 11 px, right-aligned: `5h 42% · 2h 10m   wk 18% · 3d 4h`. Labels
+    - **Usage readout**, mono 11 px, right-aligned: `5h 42% · 2h 10m   wk 18% · 3d 4h`. Labels
       `dim`, numbers `muted` (`foreground` under the pointer, on a 22 px `hover` button with a
       2 px radius); a number is `blocked` from 80% and `#ef2929` at 100%; the time to each
       reset in `dim`. When the block is too narrow, the times go first (a window at 100%
@@ -93,8 +96,8 @@ Terminals are Menlo 13 px with `[6, 8]` padding; the mods' text is the system UI
       `5h — wk —` in `dim` before any reading; a window whose reset has passed shows `—`. On
       a plan with no 5-hour limit Claude Code sends no such window and it reads `5h ∞`.
     - **Quiet chip**: `Quiet 30m 1h 2h` at the left (`Quiet` 12.5 px `muted`; the lengths
-      Menlo 11 px, `1h` `muted`, the others `dim`), herdr's clock icon and when quiet next
-      starts (`18:00`, `mon 18:00`, `off`) at the right in Menlo 11 px `dim`. While unlocked:
+      mono 11 px, `1h` `muted`, the others `dim`), herdr's clock icon and when quiet next
+      starts (`18:00`, `mon 18:00`, `off`) at the right in mono 11 px `dim`. While unlocked:
       an `accent` open lock, `9:52 left` ticking, `lock now`.
 - **Work area**, on `background`.
   - **Tab row**, 40 px, drags the window, on `background` with a dashed 1 px `border` line
@@ -116,27 +119,27 @@ Terminals are Menlo 13 px with `[6, 8]` padding; the mods' text is the system UI
     top: the file's path, `+a −d` (`done` and `#ef2929`), then at the right, first, `Edit`
     while the tab is a worktree's file on this machine, under the tab's folder, and the diff
     has read it and doesn't delete it (never on a pull request's diff): a 20 px word button
-    as the toolbar's others, Menlo 11 px `muted` in a 1 px `border` outline with 2 px corners,
+    as the toolbar's others, mono 11 px `muted` in a 1 px `border` outline with 2 px corners,
     `hover` and `foreground` under the pointer, tooltip `Edit this file`. Then `Unified |
     Split`, `Wrap`, `Whitespace`, the comment-line mode (`Comments dimmed ▾`: Dim (the
     default), Show (as code), Fold (one row per run of comment lines), remembered per
     project), and on a pull request's diff the review-thread controls (show or hide the
-    threads, or only the hunks that have them). Below, the hunks in Menlo with line numbers,
+    threads, or only the hunks that have them). Below, the hunks in mono with line numbers,
     syntax colors, the changed words of a changed pair marked, and a pull request's review
     threads under their lines, each folding at its head. Changed lines that are only a code
     comment are drawn at half strength in Dim, as code in Show, folded to one row per run in
     Fold. Read-only.
   - **File tabs**: a tab whose only pane is one file, one file per tab, edited in place.
     A 36 px header as the diff's toolbar (`background`, a 1 px `border` line along its bottom):
-    the path from the worktree in Menlo 11 px, its folders `dim` (cut from their start), the
-    name `muted`. Below, the file in herdr's code view on `background`: Menlo 12 px, line
+    the path from the worktree in mono 11 px, its folders `dim` (cut from their start), the
+    name `muted`. Below, the file in herdr's code view on `background`: mono 12 px, line
     numbers, folding, the diff's syntax colors. The first 400,000
     characters (`… (file truncated)` after them); a binary, missing or unreadable file reads as
     one 12 px `dim` line on `chrome`. A local file is read again when its folder changes, so an
     edit made elsewhere shows.
     The file takes edits when it can be saved back whole: on this machine, under the tab's
     folder, valid UTF-8 text under 1 MiB and 400,000 characters, its line endings kept by the
-    code view. Any other file reads `Read-only` at the header's right (Menlo 11 px `dim`, the
+    code view. Any other file reads `Read-only` at the header's right (mono 11 px `dim`, the
     reason its tooltip) and is select and copy only. With edits, the header's right shows
     `Save` (a 22 px word button, `dim`, `hover` and `foreground` under the pointer; tooltip
     `Save (⌘S)`), ⌘S saves too, and the tab's `×` is a 6 px `muted` dot until the pointer
@@ -150,19 +153,19 @@ Terminals are Menlo 13 px with `[6, 8]` padding; the mods' text is the system UI
   - **Strip**, 40 px, drags the window, a 1 px `border` line along its bottom. At the left
     three views, each a 16 px icon with 8 px padding: Pull requests (followed by the count of
     open and draft pull requests), Changes (followed by the changed-file count), Files; counts
-    in Menlo 11 px `dim`. The shown view is `foreground` with a 1 px `foreground` line under
+    in mono 11 px `dim`. The shown view is `foreground` with a 1 px `foreground` line under
     it; the others `dim`, `muted` under the pointer. At the right end `»` (Hide review), and
     just left of it, drawn as `»` (22 px, a 16 px `dim` icon, `foreground` on `hover`), Open in
     editor: Lucide's `code` (`<>`), its tooltip `Open in <app>` (`Open in Visual
     Studio Code`) once the editor is known, else `Open in editor`. Not shown for a space on
     another machine, nor on the folded rail.
-  - **Pull requests**: a 34 px head, `PULL REQUESTS` (Menlo 10 px medium `#c9c9c9`, the tone of every head's label: the
+  - **Pull requests**: a 34 px head, `PULL REQUESTS` (mono 10 px medium `#c9c9c9`, the tone of every head's label: the
     section heads, the review pane's, the cards' and the dialogs') then
-    `3 open · 1 failing` (Menlo 11 px; `failing` in `#ef2929`) and a 22 px refresh at the right.
+    `3 open · 1 failing` (mono 11 px; `failing` in `#ef2929`) and a 22 px refresh at the right.
     Then two-line rows (10 px left, 12 px right, 8 px top and bottom, `hover` under the
-    pointer): a 5 px dot, `#123` (Menlo 12 px `muted`), the title (13 px `foreground`), the
+    pointer): a 5 px dot, `#123` (mono 12 px `muted`), the title (13 px `foreground`), the
     comment count with a 12 px speech icon (`foreground` when there are new comments, else
-    `dim`); under it, 20 px in, Menlo 11 px: `into main`, the checks (`✗ lint · 6/7` in
+    `dim`); under it, 20 px in, mono 11 px: `into main`, the checks (`✗ lint · 6/7` in
     `#ef2929`, `running 4/7` in `working`, `✓ 7/7` in `done`), `+a −d`, and `· subagent` when
     a subagent's branch made it. Open and draft ones first; merged and closed ones after a
     dashed `border` rule and `MERGED · CLOSED`, their number and title `dim`. Empty: `No
@@ -171,11 +174,11 @@ Terminals are Menlo 13 px with `[6, 8]` padding; the mods' text is the system UI
     `A`/`M`/`R`/`D`), Checks and Comments (review state, each comment's markdown), each
     folding at its head.
   - **Changes**: `CHANGES` with `+a −d · n files` at the right; 28 px rows (8 px padding,
-    4 px radius): a 14 px glyph column in Menlo 11 px medium (`A` in `done`, `M` in `idle`,
+    4 px radius): a 14 px glyph column in mono 11 px medium (`A` in `done`, `M` in `idle`,
     `D` in `#ef2929`, `?` untracked in `blocked`), the path, a 5 px `blocked` dot while the
     file is uncommitted, `+a −d`. The row whose diff tab is shown reads as selected. Files
     whose changed lines are all comments come last, under `comments only · 2 files · +12 −3`
-    (a 22 px Menlo 11 px `dim` line, 30 px in). At the bottom, over a 1 px `border` line, a
+    (a 22 px mono 11 px `dim` line, 30 px in). At the bottom, over a 1 px `border` line, a
     commit box: a 28 px message field on `background` (2 px radius, `accent` border while
     typing) and `Commit` (28 px, `solid` on `solid_foreground` when there is a message, else
     `raised` and `dim`).
@@ -265,7 +268,7 @@ mixed from `foreground` and `muted` at 45%) and `#ef2929` (`ansi9`, the bad tone
   killed.` for one). When the project has worktrees under `~/.herdr/worktrees/`, a checkbox,
   off by default (14 px, `accent` with a check when ticked): `Also delete its worktree <name>`,
   or `Also delete its 2 worktrees`. Ticked, it lists each worktree (12.5 px) with `closed`
-  (Menlo 11 px `dim`) when no space is open in it and `uncommitted changes` (`blocked`), then
+  (mono 11 px `dim`) when no space is open in it and `uncommitted changes` (`blocked`), then
   `Branches are kept.` (`muted`) and `Uncommitted changes are lost.` (`blocked`) when one is
   dirty, and `1 worktree outside ~/.herdr/worktrees is only closed.` when a space is open in a
   worktree elsewhere. While a workspace of the project is being made: `A workspace is being
@@ -344,10 +347,12 @@ mixed from `foreground` and `muted` at 45%) and `#ef2929` (`ansi9`, the bad tone
 
 ## Built from
 
-- **Layout** (`layouts/curfew.json`): a root `row` with `"theme": "curfew"`, `"font": "Menlo"`,
-  `"font_size": 13`, `"ui_font": ".SystemUIFont"`, `"terminal_padding": [6, 8]`,
+- **Layout** (`layouts/curfew.json`): a root `row` with `"theme": "curfew"`,
+  `"ui_font": ".SystemUIFont"`, `"terminal_padding": [6, 8]`,
   `"background": "background"`, a 1 px `border` divider, `"titlebar": "none"`,
-  `"traffic_lights": [13, 13]`, `"preview": "layouts/curfew.svg"`:
+  `"traffic_lights": [13, 13]`, `"preview": "layouts/curfew.svg"`, and no `"font"` or
+  `"font_size"` (so the terminals use yours, `font` and `font_size` in herdr's settings.json;
+  the mods read the font as `settings().font_family` and keep their own text sizes):
   - `sidebar`, a column, 256 px (min 180, max 520), `chrome`, 1 px `border` divider, not
     resizable:
     - `sidebar-body`, a column: `sidebar-strip` (40 px, `window_drag`, `curfew-sidebar`
@@ -366,7 +371,9 @@ mixed from `foreground` and `muted` at 45%) and `#ef2929` (`ansi9`, the bad tone
     (`curfew-prs`), `changes` (`curfew-changes`), `files` (`curfew-files`).
   - `review-rail`, a 40 px block (min and max 40), `hidden`, `chrome`, `window_drag`:
     `curfew-bar` `{role: "rail"}`.
-- **Mods** (all `"place": "none"`):
+- **Mods** (all `"place": "none"`; their mono text in `settings().font_family`, else
+  `"JetBrains Mono"`, through a `monoFont()` helper in each `curfew-*` mod (`mono()` in
+  `quiet-hours`) that is read at each render, so a new pick shows at once):
   - `curfew-sidebar`: roles `list` (default), `strip`, `foot`. `spaces`, `panes`, `exec`
     (git), `watchFolder` (each local repo's git dir), `knownAgents`, `pickFolder`,
     `openOverlay` (herdr's `menu` with `{tab: "space", target: {id}}`, the
@@ -508,7 +515,11 @@ mixed from `foreground` and `muted` at 45%) and `#ef2929` (`ansi9`, the bad tone
   machine, signed in as it is there, never this computer's.
 - A `claude` typed by hand in a terminal isn't wrapped: no usage reading, no pull request
   record.
-- Menlo and `.SystemUIFont` are macOS fonts; elsewhere herdr substitutes.
+- `.SystemUIFont` is a macOS font; elsewhere herdr substitutes.
+- Some widths are estimated from a fixed advance per character of about 0.6 em, which
+  JetBrains Mono, Menlo and most coding fonts have: `curfew-diff`'s wrap column and widest
+  line, and whether `curfew-usage`'s readout fits. With a noticeably wider or a proportional
+  terminal font, those wrap late or clip.
 
 ## Done when
 
@@ -553,6 +564,9 @@ mixed from `foreground` and `muted` at 45%) and `#ef2929` (`ansi9`, the bad tone
   file and both go. Changing the file elsewhere while it has edits shows `Changed on disk`
   with `Reload` and `Overwrite`. Closing the tab with edits saves them. `Edit` in a diff tab's
   toolbar opens that diff's file in a file tab.
+- Picking a terminal font in herdr's Settings > Look changes the terminals, every mono label,
+  the diff and the file tab's code at once; setting it back to the default returns them to
+  JetBrains Mono. Changing the text size there resizes the terminals' text only.
 - A project's `+` and Terminal makes a worktree with an `adjective-adjective-noun` branch under
   `~/.herdr/worktrees/<repo>/`, shown as a "preparing" row, then as a space under the project.
 - A project's `⋯`, Remove project…, the box ticked and Remove closes its spaces, deletes its

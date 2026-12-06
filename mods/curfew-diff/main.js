@@ -35,7 +35,15 @@ import { READ, MAX_UNTRACKED, diffFrom } from "./base.js";
 import { openFile, settleFiles } from "./filetab.js";
 import { editProps } from "./edit.mjs";
 
-const MONO = "Menlo", PREFS = "curfew-diff.prefs", COMMENTS = "curfew-diff.comments";
+// The mono text's font is the terminal font: the layout's own if it sets one, else the person's
+// pick in Settings > Look, else herdr's JetBrains Mono (also the answer when settings() has none).
+const monoFont = () => {
+  try {
+    const own = settings()?.font_family;
+    return typeof own === "string" && own ? own : "JetBrains Mono";
+  } catch { return "JetBrains Mono"; }
+};
+const PREFS = "curfew-diff.prefs", COMMENTS = "curfew-diff.comments";
 // The Comments menu's words, as que's (MODE_WORD, MODES).
 const MODE_WORD = { dim: "dimmed", show: "shown", fold: "folded" };
 const MODES = [{ mode: "dim", label: "Dim", hint: "default" }, { mode: "show", label: "Show", hint: "as code" }, { mode: "fold", label: "Fold", hint: "one row each" }];
@@ -352,11 +360,11 @@ export default class CurfewDiff extends View {
 
   // que's comment look: no tint, a 2px edge at the left; a removed one Fold keeps carries a tag.
   edge(t) { return div().absolute().left(0).top(0).bottom(0).w(2).bg(t.input); }
-  removedTag(t) { return div().flex_none().px(12).h(M.LINE_H).font_family(MONO).text_size(10).text_color(t.blocked).child("COMMENT REMOVED"); }
+  removedTag(t) { return div().flex_none().px(12).h(M.LINE_H).font_family(monoFont()).text_size(10).text_color(t.blocked).child("COMMENT REMOVED"); }
 
   lineRow(r, size, t, c) {
     const { line } = r, dim = r.look?.dimmed ?? false, tone = dim ? null : line.kind === "add" ? c.add : line.kind === "del" ? c.del : null;
-    return h_flex().w_full().h(size).items_start().relative().font_family(MONO).text_size(12).when(Boolean(tone), (e) => e.bg(tone + "1f"))
+    return h_flex().w_full().h(size).items_start().relative().font_family(monoFont()).text_size(12).when(Boolean(tone), (e) => e.bg(tone + "1f"))
       .child(this.num(line.old, 44, line.kind, c, t, dim)).child(this.num(line.new, 44, line.kind, c, t, dim)).child(this.sign(line.kind, 18, c, t, dim))
       .child(this.codeRows(line.text, r.path, line.kind, line.pair, r.wraps, c, dim))
       .when(Boolean(r.look?.kept), (e) => e.child(this.removedTag(t)))
@@ -374,7 +382,7 @@ export default class CurfewDiff extends View {
   }
 
   pairRow(r, size, t, c) {
-    return h_flex().w_full().h(size).font_family(MONO).text_size(12)
+    return h_flex().w_full().h(size).font_family(monoFont()).text_size(12)
       .child(this.side(r.pair.l, "old", r.lw, r.path, t, c, r.ll))
       .child(div().w(1).h_full().flex_none().bg(t.border))
       .child(this.side(r.pair.r, "new", r.rw, r.path, t, c, r.rl));
@@ -385,7 +393,7 @@ export default class CurfewDiff extends View {
   runRow(r, t) {
     const run = r.run, range = run.first === run.last ? `${run.first}` : `${run.first}–${run.last}`;
     const words = run.pinned ? "▾ comment lines · opened for a review comment" : `${run.open ? "▾" : "▸"} ${M.runWords(run)}`;
-    return h_flex().id(`run-${run.id}`).w_full().h(M.RUN_H).relative().items_center().font_family(MONO).text_size(11).text_color(t.dim)
+    return h_flex().id(`run-${run.id}`).w_full().h(M.RUN_H).relative().items_center().font_family(monoFont()).text_size(11).text_color(t.dim)
       .when(!run.pinned, (e) => e.cursor_pointer().hover((s) => s.text_color(t.foreground)))
       .child(div().w(r.split ? 60 : 106).flex_none().pr(r.split ? 24 : 26).text_right().text_color(t.dim).child(range))
       .child(div().flex_none().whitespace_nowrap().child(words))
@@ -395,7 +403,7 @@ export default class CurfewDiff extends View {
   gapRow(r, t) {
     const words = r.count > 0 ? (r.skipped ? `${M.plural(r.count, "line")} without threads` : M.plural(r.count, "unchanged line")) : "";
     return h_flex().w_full().h(M.GAP_H).pl(12).pr(16).gap(10).items_center().bg(t.background).border_t(1).border_b(1).border_color(t.border)
-      .font_family(MONO).text_size(11).text_color(t.dim)
+      .font_family(monoFont()).text_size(11).text_color(t.dim)
       .when(Boolean(words), (e) => e.child(div().flex_none().child(words)))
       .when(Boolean(r.fn), (e) => e.child(div().max_w(480).truncate().text_color(t.muted).child(r.fn)));
   }
@@ -413,7 +421,7 @@ export default class CurfewDiff extends View {
       .child(h_flex().w(box.width).h(M.HEAD_H).flex_none().px(10).gap(6).items_center().bg(t.background).border_color(t.input)
         .when(r.closed, (e) => e.border_1().rounded(4))
         .when(!r.closed, (e) => e.border_t(1).border_l(1).border_r(1).rounded_t(4))
-        .hover((s) => s.bg(t.hover)).font_family(MONO).text_size(11)
+        .hover((s) => s.bg(t.hover)).font_family(monoFont()).text_size(11)
         .child(div().w(10).flex_none().text_color(t.dim).child(r.closed ? "▸" : "▾"))
         .child(div().flex_none().text_color(t.muted).child(first.author))
         .child(div().flex_none().text_color(t.dim).child(`· ${M.formatAge(first.at)}`))
@@ -432,9 +440,9 @@ export default class CurfewDiff extends View {
       .when(s.s === "b", (e) => e.font_semibold().text_color(t.foreground))
       .when(s.s === "i", (e) => e.italic())
       .when(s.s === "link", (e) => e.text_color(t.accent))
-      .when(s.s === "code", (e) => e.font_family(MONO).text_size(11).text_color(t.foreground).bg(t.raised).rounded(2))
+      .when(s.s === "code", (e) => e.font_family(monoFont()).text_size(11).text_color(t.foreground).bg(t.raised).rounded(2))
       .when(!s.s, (e) => e.text_color(base));
-    if (l.kind === "code") return row.bg(t.chrome).font_family(MONO).text_size(11).text_color(c.secondary).children(l.spans.map((s) => div().flex_none().child(s.text)));
+    if (l.kind === "code") return row.bg(t.chrome).font_family(monoFont()).text_size(11).text_color(c.secondary).children(l.spans.map((s) => div().flex_none().child(s.text)));
     if (l.kind === "quote") return row.border_l(2).border_color(t.input).children(l.spans.map((s) => span(s, t.muted)));
     if (l.kind === "label") return row.text_size(11).children(l.spans.map((s) => div().flex_none().text_color(t.muted).font_semibold().child(s.text)));
     return row.children(l.spans.map((s) => span(s, c.secondary)));
@@ -448,7 +456,7 @@ export default class CurfewDiff extends View {
         .children(r.body.comments.flatMap((cm) => [
           ...(cm.first ? [] : [
             div().h(M.SEP_H).flex_none().flex().items_center().child(div().w_full().h(1).bg(t.border)),
-            h_flex().h(M.WHO_H).flex_none().items_center().font_family(MONO).text_size(11).text_color(t.muted).child(`${cm.author} · ${M.formatAge(cm.at)}`),
+            h_flex().h(M.WHO_H).flex_none().items_center().font_family(monoFont()).text_size(11).text_color(t.muted).child(`${cm.author} · ${M.formatAge(cm.at)}`),
           ]),
           ...cm.lines.map((l) => this.bodyLine(l, t, c)),
         ])));
@@ -457,7 +465,7 @@ export default class CurfewDiff extends View {
   row(r, size, t, c) {
     switch (r.t) {
       case "gap": return this.gapRow(r, t);
-      case "note": return div().w_full().h(size).px(16).flex().items_center().font_family(MONO).text_size(11).text_color(t.dim).child(r.text);
+      case "note": return div().w_full().h(size).px(16).flex().items_center().font_family(monoFont()).text_size(11).text_color(t.dim).child(r.text);
       case "line": return this.lineRow(r, size, t, c);
       case "pair": return this.pairRow(r, size, t, c);
       case "run": return this.runRow(r, t);
@@ -471,7 +479,7 @@ export default class CurfewDiff extends View {
 
   tool(id, label, on, t, action) {
     return div().id(id).h(20).px(8).flex_none().flex().items_center().rounded(2).border_1().border_color(t.border).cursor_pointer()
-      .font_family(MONO).text_size(11).text_color(on ? t.foreground : t.dim).when(on, (e) => e.bg(t.raised))
+      .font_family(monoFont()).text_size(11).text_color(on ? t.foreground : t.dim).when(on, (e) => e.bg(t.raised))
       .hover((s) => s.bg(t.hover).text_color(t.foreground))
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click((_e, cx) => action(cx)).child(label);
   }
@@ -504,7 +512,7 @@ export default class CurfewDiff extends View {
       .when(Boolean(f), (e) => e.children(this.counts(this.split, f, t, c)))
       .when(Boolean(against), (e) => e.child(div().flex_none().text_color(t.dim).child(against)));
     return h_flex().id("rd-toolbar").h(BAR_H).flex_none().pl(16).pr(8).gap(8).items_center().bg(t.background).border_b(1).border_color(t.border)
-      .font_family(MONO).text_size(11).text_color(t.dim)
+      .font_family(monoFont()).text_size(11).text_color(t.dim)
       .child(left)
       .child(h_flex().flex_none().gap(8).items_center()
         // First after the path, a word as the others are, its text `muted` (a step over their `dim`).
@@ -544,7 +552,7 @@ export default class CurfewDiff extends View {
     return div().id("rd-menu-layer").absolute().inset_0()
       .child(div().id("rd-menu-backdrop").absolute().inset_0().on_click((_e, cx) => { this.menu = false; cx.notify(); }))
       .child(v_flex().id("rd-comment-menu").absolute().top(BAR_H - 4).right(8).w(280).p(4).gap(1)
-        .bg(t.raised).border_1().border_color(t.input).rounded(4).shadow_md().font_family(MONO).text_size(12)
+        .bg(t.raised).border_1().border_color(t.input).rounded(4).shadow_md().font_family(monoFont()).text_size(12)
         .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
         .child(div().px(10).pt(4).pb(6).text_size(10).font_medium().text_color(mix(t.foreground, t.muted, 0.45)).child(`COMMENT CHANGES · ${M.plural(lines, "line").toUpperCase()}`))
         .children(MODES.map((m) => item(`rd-mode-${m.mode}`, m.label, m.hint, view.mode === m.mode, (cx) => this.setCommentView({ mode: m.mode }, cx))))
@@ -577,7 +585,7 @@ export default class CurfewDiff extends View {
       .when(Boolean(message), (e) => e.child(div().absolute().top(0).left(0).right(0).px(16).py(14).text_size(12)
         .text_color(this.error ? t.ansi9 : t.dim).child(message)))
       .when(Boolean(this.threadError), (e) => e.child(div().absolute().bottom(0).left(0).right(0).px(16).py(6).bg(t.background)
-        .font_family(MONO).text_size(11).text_color(t.blocked).child(`review threads: ${this.threadError}`)));
+        .font_family(monoFont()).text_size(11).text_color(t.blocked).child(`review threads: ${this.threadError}`)));
   }
 
   render(cx) {

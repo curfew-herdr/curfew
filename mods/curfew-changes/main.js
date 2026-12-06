@@ -10,7 +10,7 @@
 // the strip's count and the Files marks are. Key command `curfew-changes.open-<n>`: the n-th file.
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Scrollbar } from "gpui-base";
-import { spaces, panes, focused, exec, watchFolder, layout, theme, nextCommand } from "herdr";
+import { spaces, panes, focused, exec, watchFolder, layout, theme, nextCommand, settings } from "herdr";
 import { parsePatch } from "./patch.js";
 import { markFile, commentOnly } from "./comments.js";
 import { READ, STATUS as STATUS_ARGS, MAX_UNTRACKED, MAX_FILES, diffFrom, readStatus } from "./base.js";
@@ -23,9 +23,16 @@ function secondary(t) {
   return "#" + [0, 1, 2].map((i) => Math.round(ch(t.foreground, i) * 0.55 + ch(t.muted, i) * 0.45).toString(16).padStart(2, "0")).join("");
 }
 
-const MONO = "Menlo";
+// The mono text's font is the terminal font: the layout's own if it sets one, else the person's
+// pick in Settings > Look, else herdr's JetBrains Mono (also the answer when settings() has none).
+const monoFont = () => {
+  try {
+    const own = settings()?.font_family;
+    return typeof own === "string" && own ? own : "JetBrains Mono";
+  } catch { return "JetBrains Mono"; }
+};
 // The labels' font: a layout names its own with "label_font" in any block's props (sumi-work
-// does); without one they are Menlo, as in Curfew.
+// does); without one they are the mono font, as in Curfew.
 const labelFont = () => {
   const seek = (node) => {
     const own = node?.content?.props?.label_font;
@@ -33,7 +40,7 @@ const labelFont = () => {
     for (const child of node?.children ?? []) { const found = seek(child); if (found) return found; }
     return null;
   };
-  try { return seek(layout()) ?? MONO; } catch { return MONO; }
+  try { return seek(layout()) ?? monoFont(); } catch { return monoFont(); }
 };
 // que's glyph tones (diff.ts): added good, modified neutral, deleted bad, untracked attention.
 const GLYPH = (f, t) => (f.fresh ? ["?", t.blocked] : f.status === "A" ? ["A", t.done] : f.status === "D" || f.status === "U" ? [f.status, t.ansi9] : ["M", t.idle]);
@@ -208,7 +215,7 @@ export default class Changes extends View {
       .when(this.limited, el => el.child(div().px(12).py(4).font_family(labelFont()).text_size(11).text_color(t.dim).child("the first 1,000 changed files")))
       .when(Boolean(this.note), (e) => e.child(div().px(12).pb(8).text_size(11).text_color(t.ansi9).child(this.note)))
       .child(h_flex().flex_none().px(8).py(8).gap(6).border_t(1).border_color(t.border)
-        .child(div().id("commit-message").flex_1().min_w(0).h(28).px(8).flex().items_center().rounded(2).bg(t.background).border_1().border_color(this.typing ? t.accent : t.border).cursor_text().on_mouse_down("left", (_e, cx) => cx.stop_propagation()).child(Input.new(this.input).h_full().font_family(MONO).text_size(12).text_color(t.foreground)))
+        .child(div().id("commit-message").flex_1().min_w(0).h(28).px(8).flex().items_center().rounded(2).bg(t.background).border_1().border_color(this.typing ? t.accent : t.border).cursor_text().on_mouse_down("left", (_e, cx) => cx.stop_propagation()).child(Input.new(this.input).h_full().font_family(monoFont()).text_size(12).text_color(t.foreground)))
         .child(div().id("commit").h(28).px(10).flex().items_center().rounded(2).border_1().border_color(enabled ? t.solid : t.border).bg(enabled ? t.solid : t.raised).text_color(enabled ? t.solid_foreground : t.dim).text_size(12).font_medium().when(enabled, (e) => e.cursor_pointer()).on_click((_e, cx) => this.commit(cx)).child(this.busy ? "Committing…" : "Commit")));
   }
 }

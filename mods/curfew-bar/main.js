@@ -20,9 +20,16 @@ import {
 import { READ, changedFiles } from "./base.js";
 import { PROBES, PROBE_SCRIPT, probeAnswers, appName, editorSetting, chooseEditor, shownPath, openArgs } from "./editor.mjs";
 
-const MONO = "Menlo";
+// The mono text's font is the terminal font: the layout's own if it sets one, else the person's
+// pick in Settings > Look, else herdr's JetBrains Mono (also the answer when settings() has none).
+const monoFont = () => {
+  try {
+    const own = settings()?.font_family;
+    return typeof own === "string" && own ? own : "JetBrains Mono";
+  } catch { return "JetBrains Mono"; }
+};
 // The labels' font: a layout names its own with "label_font" in any block's props (sumi-work
-// does); without one they are Menlo, as in Curfew.
+// does); without one they are the mono font, as in Curfew.
 const labelFont = () => {
   const seek = (node) => {
     const own = node?.content?.props?.label_font;
@@ -30,7 +37,7 @@ const labelFont = () => {
     for (const child of node?.children ?? []) { const found = seek(child); if (found) return found; }
     return null;
   };
-  try { return seek(layout()) ?? MONO; } catch { return MONO; }
+  try { return seek(layout()) ?? monoFont(); } catch { return monoFont(); }
 };
 const PANE = "review", RAIL = "review-rail", STACK = "review-body";
 // The curfew-prs mod's: its check, its shared signal, and its tick (2.5 minutes).
